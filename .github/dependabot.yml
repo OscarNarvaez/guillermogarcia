@@ -1,0 +1,25 @@
+# Actualizaciones semanales (docs/wiki/07-flujo-agentes.md). El ecosistema "npm" de Dependabot es el
+# que gestiona los proyectos con pnpm-lock.yaml; las PR pasan por el CI y por el verificador.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    ignore:
+      # typescript-eslint 8.x admite `typescript <6.1.0`: TypeScript 7 rompería `pnpm lint`. Quitar
+      # esta regla cuando typescript-eslint publique una versión compatible con TypeScript 7.
+      - dependency-name: typescript
+        versions: ['>=7']
+    groups:
+      dependencias-de-desarrollo:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday

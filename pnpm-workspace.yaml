@@ -1,0 +1,20 @@
+# Configuración de pnpm para este proyecto (no es un monorepo: no hay campo `packages`).
+
+# Ninguna dependencia actual necesita scripts de instalación (sharp, @tailwindcss/oxide y rolldown
+# usan binarios precompilados). Si alguna nueva los necesita, se autoriza aquí, de forma explícita y
+# no interactiva, con `allowBuilds` (p. ej. `allowBuilds: { esbuild: true }`).
+
+peerDependencyRules:
+  allowedVersions:
+    # eslint-plugin-jsx-a11y 6.10.2 y eslint-plugin-react 7.37.5 declaran `eslint <= 9`, pero ESLint 9
+    # ya no tiene soporte, así que se usan con ESLint 10. Comprobado con ESLint 10.17.0:
+    # - jsx-a11y no llama a las API de `context` que ESLint 10 eliminó; sus reglas funcionan.
+    # - eslint-plugin-react pasa casi siempre por `lib/util/eslint.js`, que usa `context.sourceCode`.
+    #   DOS reglas no: `react/forward-ref-uses-ref` (llama a `context.getSourceCode()`) y
+    #   `react/jsx-filename-extension` (llama a `context.getFilename()`) fallan al cargarse con
+    #   "TypeError: … is not a function". No están activas y NO deben activarse (tampoco con un preset
+    #   que las incluya, como `react.configs.flat.all`) mientras el plugin no las corrija.
+    # - Las reglas activas (`react/jsx-no-literals`, `react/jsx-no-target-blank` y las de jsx-a11y)
+    #   funcionan: `pnpm lint` las ejecuta en cada `pnpm check`.
+    eslint-plugin-jsx-a11y>eslint: '10'
+    eslint-plugin-react>eslint: '10'

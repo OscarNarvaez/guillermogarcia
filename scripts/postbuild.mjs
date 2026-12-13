@@ -1,0 +1,41 @@
+// Postbuild: escribe robots.txt y sitemap.xml (siempre, con siteUrl()) y CNAME (solo si site.domain
+// tiene valor) en dist/, y borra dist-ssr/. Funciona igual en Windows y en Linux (solo node:fs).
+// docs/wiki/02-arquitectura.md#build-y-prerender-ssg
+
+import { rm, writeFile } from 'node:fs/promises'
+
+const DIST = new URL('../dist/', import.meta.url)
+const SSR_DIR = new URL('../dist-ssr/', import.meta.url)
+const SSR_ENTRY = new URL('entry-server.js', SSR_DIR)
+
+/**
+ * @typedef {object} SsrEntry
+ * @property {() => string} buildRobotsTxt
+ * @property {(lastmod: string) => string} buildSitemapXml
+ * @property {() => string | null} buildCname
+ */
+
+const ssr = /** @type {SsrEntry} */ (await import(SSR_ENTRY.href))
+
+const lastmod = new Date().toISOString().slice(0, 10)
+const written = []
+
+await writeFile(new URL('robots.txt', DIST), ssr.buildRobotsTxt())
+written.push('robots.txt')
+
+await writeFile(new URL('sitemap.xml', DIST), ssr.buildSitemapXml(lastmod))
+written.push('sitemap.xml')
+
+const cname = ssr.buildCname()
+const cnamePath = new URL('CNAME', DIST)
+if (cname === null) {
+  // Sin dominio propio: no se publica CNAME (y se borra uno que hubiera quedado de otro build).
+  await rm(cnamePath, { force: true })
+} else {
+  await writeFile(cnamePath, cname)
+  written.push('CNAME')
+}
+
+await rm(SSR_DIR, { recursive: true, force: true })
+
+console.log(`postbuild: dist/{${written.join(', ')}}; dist-ssr/ borrado`)

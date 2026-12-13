@@ -40,7 +40,9 @@ solo cuando un componente de la lista los necesita.
 7. **Nada oculto sin JS:** el HTML prerenderizado no puede llevar contenido con `opacity: 0`, `visibility: hidden` ni la clase `invisible`
    como estado inicial. El estado oculto previo a una entrada se marca con el atributo `data-anim-pending`, que el CSS solo oculta
    bajo `.js` (ver [02-arquitectura.md](02-arquitectura.md#contenido-visible-sin-js)). El componente quita el atributo cuando empieza su animación,
-   y **de inmediato** si hay `prefers-reduced-motion: reduce`. Lo comprueba **D-7** (ver 06).
+   y **de inmediato** si hay `prefers-reduced-motion: reduce`. El HTML estático lo comprueba **D-7** y la retirada con reduced-motion,
+   **T-11** (ver 06). Los elementos ocultos por **estado de interfaz** (overlay del menú cerrado, diapositivas inactivas, contenido
+   de pestañas) usan el atributo `hidden`, `inert` o no se renderizan; nunca la clase `invisible`.
 
 ## Aurora: condiciones de montaje
 

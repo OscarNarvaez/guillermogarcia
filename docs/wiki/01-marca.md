@@ -23,7 +23,7 @@ defecto de Tailwind (así una clase como `bg-red-500` no genera nada). Se usan s
 |---|---|---|
 | `cream` | `#F7F8F3` | Fondo de las secciones claras, hero y navbar |
 | `white` | `#FFFFFF` | Texto sobre oscuro, tarjetas |
-| `black` | `#000000` | **Solo con transparencia** (`black/10`…`black/60`) para sombras y superposiciones |
+| `black` | `#000000` | **Solo con transparencia** (entre `black/5` y `black/80`; por ejemplo, `black/25` para sombras y `black/75` para la etiqueta de WhatsApp) para sombras y superposiciones. Nunca opaco |
 
 No se introduce ningún otro tono. Las transparencias se obtienen con el modificador de opacidad de Tailwind sobre estos tokens.
 
@@ -56,7 +56,8 @@ Dentro de `src/index.css`, los hex solo pueden aparecer en el bloque `@theme`. F
 - **Elementos fijos que pasan por encima de fondos claros y oscuros** (botón flotante de WhatsApp y cualquier otro elemento
   `position: fixed` fuera de la navbar): **anillo doble**, con la clase `focus-dual`:
   `outline: 2px solid ggr-950; outline-offset: 0; box-shadow: 0 0 0 4px white, <sombra propia del elemento>`. El halo se
-  **combina** con la sombra del elemento, no la reemplaza.
+  **combina** con la sombra del elemento, no la reemplaza. Para eso, la sombra de un elemento `focus-dual` se declara en la variable CSS
+  `--elevation` y **nunca** con utilidades `shadow-*` ni `ring-*` de Tailwind, que la capa `utilities` antepondría al halo y lo borrarían.
   Sobre oscuro, el halo blanco da ≥ 10,8:1. Sobre claro, la banda `ggr-950` da 8,1:1 frente al botón `gold` y 13,7:1 frente al halo blanco.
 - Se implementa con `:focus-visible`: el valor por defecto es `ggr-900`, las superficies oscuras llevan la clase `surface-dark`
   (que cambia el anillo a `gold`) y los elementos fijos llevan `focus-dual`.
@@ -89,12 +90,12 @@ para mantener la marca coherente y el contraste correcto):
 
 - **Botón flotante de WhatsApp:** fondo `gold` y glifo `ggr-950` (8,1:1), con sombra `black/25`. Su etiqueta "CONTÁCTANOS" va en
   `white` sobre `black/75`, como en Gustavo (`styles.css:1208-1209`), y da ≥ 10,4:1 sobre cualquier fondo del sitio.
+- **Redes en el footer** (sobre `ggr-950`): glifo y texto blancos; en hover y en foco, borde y glifo `gold`.
 
 ## Overlay del menú móvil
 
 Oscuro translúcido como en Gustavo (`styles.css:1290-1291`), con la paleta: `ggr-950/90` + `backdrop-blur`, enlaces en `white`
 y la clase `surface-dark` (el anillo de foco pasa a `gold`).
-- **Redes en el footer** (sobre `ggr-950`): glifo y texto blancos; en hover y en foco, borde y glifo `gold`.
 
 ## Tono de voz
 

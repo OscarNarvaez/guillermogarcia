@@ -12,7 +12,7 @@
 | Tests | **Vitest** + Testing Library + jsdom | |
 | Calidad | ESLint (flat config) + `eslint-plugin-jsx-a11y` + `eslint-plugin-react` (para `react/jsx-no-literals`) + Prettier | |
 | Gestor | **pnpm 12** (`packageManager: pnpm@12.x` en `package.json`) | Regla global del cliente |
-| Node | **26** (`.nvmrc`), `engines.node >= 22` | LTS vigente |
+| Node | **26** (`.nvmrc`), `engines.node >= 22.13` (mínimo que exigen las dependencias) | LTS vigente |
 
 ## Carpetas
 
@@ -97,6 +97,9 @@ bajo `.js [data-anim-pending] { visibility: hidden; }`. Sin JS, todo el contenid
 el atributo `data-hydrated`. `entry-client.tsx` pone ese atributo al empezar a hidratar. Así, si el bundle no carga
 (error de red, JS bloqueado a medias), el contenido marcado vuelve a ser visible.
 
+**CSP futura:** si se añade una Content-Security-Policy, el script en línea se admitirá por **hash** (`sha256-…`), calculado en el build
+(`scripts/prerender.mjs`), porque cualquier cambio de espacios o comentarios lo invalida. Nunca con `unsafe-inline`.
+
 ## Despliegue
 
 - `.github/workflows/deploy.yml`: en cada push a `main` (o de forma manual) ejecuta build y luego `actions/deploy-pages`.
@@ -114,6 +117,6 @@ el atributo `data-hydrated`. `entry-client.tsx` pone ese atributo al empezar a h
 | `typecheck` | `tsc` sin emitir archivos |
 | `test` | Vitest (una sola ejecución) |
 | `images` | Regenera los derivados de imagen desde `assets-src/` |
-| `size` | Comprueba los presupuestos de [05-rendimiento.md](05-rendimiento.md) sobre `dist/` |
+| `size` | Comprobaciones sobre `dist/`: presupuestos de [05-rendimiento.md](05-rendimiento.md) (D-5), HTML sin contenido oculto ni iframes (D-7) y estructura del prerender (D-8) |
 | `lhci` | Lighthouse CI sobre `dist/` con las aserciones de la wiki |
 | `check` | `lint` + `typecheck` + `test` + `build` + `size` (puerta mínima de calidad) |

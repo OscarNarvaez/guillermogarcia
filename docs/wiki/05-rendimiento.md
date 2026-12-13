@@ -10,10 +10,11 @@ y `pnpm lhci` (en CI y cuando el verificador lo pida).
 | JS inicial (todo lo que carga `index.html` antes de la interacción) | **≤ 150 KB** |
 | Fragmento de Aurora (carga diferida) | **≤ 12 KB** |
 | CSS total | **≤ 25 KB** |
-| Logo del hero, variante de escritorio (AVIF/WebP) | **≤ 80 KB** |
-| Logo del hero, variante móvil | **≤ 40 KB** |
+| Logo del hero `logo-480` (móviles con DPR 1) | **≤ 40 KB** |
+| Logo del hero `logo-720` (móviles con DPR ≈ 1,5–2, perfil móvil de Lighthouse) | **≤ 50 KB** |
+| Logo del hero `logo-960` y `logo-1440` (escritorio y pantallas densas) | **≤ 80 KB** |
 | Cualquier otra imagen publicada | ≤ 200 KB, en AVIF/WebP. Excepciones de formato: PNG para favicons y JPEG para `og-image.jpg` (las vistas previas de WhatsApp y Facebook no admiten bien AVIF/WebP) |
-| Fuentes | Solo `latin`, `woff2`, variables, ≤ 2 familias |
+| Fuentes | `woff2` variables, ≤ 2 familias; el navegador solo **descarga** el subconjunto latino (`unicode-range`). Los archivos de otros subconjuntos que publica `@fontsource-variable` pueden estar en `dist/` aunque nunca se pidan |
 
 ## Metas de Lighthouse (móvil, `pnpm lhci`)
 
@@ -25,6 +26,9 @@ y `pnpm lhci` (en CI y cuando el verificador lo pida).
 | SEO | **95** |
 
 Métricas: LCP < 2,5 s, CLS < 0,05, TBT < 200 ms.
+
+En local, `pnpm lhci` necesita un navegador Chromium. Si no hay Chrome instalado, se indica con la variable `CHROME_PATH`
+(por ejemplo, la ruta de Brave o de Edge). En CI se usa el Chrome del runner.
 
 ## Reglas
 

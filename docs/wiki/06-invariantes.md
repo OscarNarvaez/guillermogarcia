@@ -35,7 +35,7 @@ rg -n -e '#[0-9a-fA-F]{3,8}\b' -e 'rgba?\(' src/ \
    -g '!src/index.css' -g '!src/lib/palette.ts' -g '!src/components/reactbits/**' -g '!src/__tests__/**'
 
 # G-10 (I-10): librerías de animación no permitidas (import estático, dinámico o de efectos)
-rg -n "(from|import\(?)\s*['\"](motion|framer-motion|three|ogl|lottie|@react-three)" src/
+rg -n "(from|import)\s*\(?\s*['\"](motion|framer-motion|three|ogl|lottie|@react-three)" src/
 ```
 
 ## Pruebas automáticas obligatorias (Vitest)
@@ -44,11 +44,11 @@ Se deben ir añadiendo a medida que existan las piezas que comprueban. Una vez c
 
 | ID | Prueba | Invariante |
 |---|---|---|
-| T-2 | `src/index.css` contiene `--color-*: initial` y **exactamente** los 5 tokens de marca + `cream`, `white`, `black`; no hay hex fuera del bloque `@theme`; `src/lib/palette.ts` coincide con ellos; los hex de `index.html` y `scripts/*.mjs` pertenecen a la paleta | I-2 |
+| T-2 | `src/index.css` contiene `--color-*: initial` y **exactamente** los 5 tokens de marca + `cream`, `white`, `black`; no hay hex fuera del bloque `@theme`; `src/lib/palette.ts` coincide con ellos; los hex de `index.html`, `scripts/*.mjs` y `src/__tests__/` pertenecen a la paleta | I-2 |
 | T-3 | `App` renderiza todas las secciones con sus IDs, y cada `href="#…"` de la navbar y del footer apunta a un ID existente | I-3 |
 | T-4 | Todas las `<img>` renderizadas tienen `alt`, `width` y `height` | I-4 |
 | T-5 | Todos los `<a>` con `href` externo tienen `target="_blank"` y `rel="noopener noreferrer"` | I-5 |
-| T-11 | Con `matchMedia('(prefers-reduced-motion: reduce)')` simulado, Aurora no se monta y el carrusel no avanza solo | I-11 |
+| T-11 | Con `matchMedia('(prefers-reduced-motion: reduce)')` simulado, Aurora no se monta, el carrusel no avanza solo y ningún elemento conserva `data-anim-pending` tras montar | I-11 |
 | T-12a | `render()` de `entry-server` (`renderToString`) no lanza errores | I-12 |
 | T-12b | El HTML del servidor se hidrata con `hydrateRoot` en jsdom **sin** `onRecoverableError` ni `console.error` | I-12 |
 | T-14 | En modo producción, ningún enlace ni botón depende de un valor `null` (WhatsApp, redes); en dev se muestran como "Pendiente" desactivados | I-14 |
@@ -59,7 +59,8 @@ Se deben ir añadiendo a medida que existan las piezas que comprueban. Una vez c
 | ID | Comprobación | Regla |
 |---|---|---|
 | D-5 | Presupuestos de peso de [05-rendimiento.md](05-rendimiento.md) | I-13 |
-| D-7 | `dist/index.html` no contiene la clase `invisible`, ni `visibility: hidden` / `visibility:hidden`, ni `opacity: 0` / `opacity:0` en estilos en línea; el único estado oculto permitido es el atributo `data-anim-pending`. Tampoco contiene ningún `<iframe` | Regla 7 de 04, regla 5 de 05 |
+| D-7 | `dist/index.html` no contiene las clases `invisible` ni `opacity-0`, ni `visibility: hidden` / `visibility:hidden`, ni `opacity: 0` / `opacity:0` en estilos en línea; el único estado oculto permitido es el atributo `data-anim-pending`. Tampoco contiene ningún `<iframe` | Regla 7 de 04, regla 5 de 05 |
+| D-8 | `dist/index.html` está prerenderizado (`#root` contiene elementos), tiene **exactamente un** `<h1>` y ningún `src`/`href`/`srcset` empieza por `/` (rompería GitHub Pages bajo `/guillermogarcia/`); si existe `src/components/reactbits/Aurora.tsx`, el fragmento de Aurora existe y se mide (no puede salir n.a. en silencio) | I-12, I-17, 02 (`base`), I-13 |
 
 ## Revisión manual obligatoria (antes del cierre de la Fase 6 y de cada pase a producción)
 

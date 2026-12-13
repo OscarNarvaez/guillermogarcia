@@ -1,0 +1,129 @@
+/*
+ * Tailwind solo busca clases en el código del sitio (src/ e index.html). Sin `source(none)` escanearía
+ * todo el repositorio (docs/, .claude/, scripts/…) y generaría utilidades que solo aparecen en la wiki.
+ * Los tests (src/__tests__, src/test) tampoco cuentan: sus cadenas no son clases del sitio.
+ */
+@import 'tailwindcss' source(none);
+@source './';
+@source '../index.html';
+@source not './__tests__';
+@source not './test';
+
+/*
+ * Fuentes alojadas en el sitio (docs/wiki/01-marca.md). @fontsource-variable no publica un CSS solo
+ * latino: `wght.css` declara un @font-face por subconjunto (latin, latin-ext, cyrillic…) con su
+ * `unicode-range`, y el navegador solo descarga los archivos cuyos caracteres aparecen en la página.
+ * Todo el texto en español (á, é, í, ó, ú, ñ, ¿, ¡, —) cae en el rango `latin` (U+0000-00FF, U+2000-206F),
+ * así que solo se descarga el woff2 latino de cada familia; los demás se copian a dist/ pero no se piden.
+ */
+@import '@fontsource-variable/montserrat/wght.css';
+@import '@fontsource-variable/manrope/wght.css';
+
+/*
+ * Tokens de marca: ÚNICA fuente de colores del sitio (01-marca.md, I-2). `--color-*: initial` elimina la
+ * paleta por defecto de Tailwind, así que una clase como `bg-red-500` no genera nada.
+ * src/lib/palette.ts refleja estos mismos valores para el código TypeScript (test T-2).
+ * `prettier-ignore`: Prettier pasaría los hex a minúsculas y dejarían de coincidir literalmente con la wiki.
+ */
+/* prettier-ignore */
+@theme {
+  --color-*: initial;
+  --color-ggr-950: #033522;
+  --color-ggr-900: #064729;
+  --color-gold: #febc04;
+  --color-sea: #03789b;
+  --color-field: #51861e;
+  --color-cream: #F7F8F3;
+  --color-white: #FFFFFF;
+  --color-black: #000000;
+
+  --font-display: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* `.sr-only` siempre disponible (también para el SkipLink: `sr-only focus:not-sr-only`). */
+@source inline('sr-only focus:not-sr-only');
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-ggr-950);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+  }
+
+  /*
+   * Foco visible (01-marca.md, I-18):
+   * - por defecto (fondos claros): anillo ggr-900, 2 px, separado 3 px;
+   * - dentro de una superficie oscura (`surface-dark`): anillo gold;
+   * - elementos fijos que pasan sobre fondos claros y oscuros (`focus-dual`): anillo doble.
+   */
+  :focus-visible {
+    outline: 2px solid var(--color-ggr-900);
+    outline-offset: 3px;
+  }
+
+  .surface-dark :focus-visible,
+  .surface-dark:focus-visible {
+    outline-color: var(--color-gold);
+  }
+
+  /*
+   * El halo blanco se COMBINA con la sombra propia del elemento (01-marca.md), que se declara en la
+   * variable `--elevation` (p. ej. `[--elevation:0_8px_24px_color-mix(in_oklab,var(--color-black)_25%,transparent)]`)
+   * y se aplica en reposo y con foco. Un elemento `focus-dual` no usa utilidades `shadow-*` ni `ring-*`:
+   * viven en la capa `utilities`, que gana a `base`, y borrarían el halo.
+   */
+  .focus-dual {
+    box-shadow: var(--elevation, 0 0 transparent);
+  }
+
+  .focus-dual:focus-visible {
+    outline: 2px solid var(--color-ggr-950);
+    outline-offset: 0;
+    box-shadow:
+      0 0 0 4px var(--color-white),
+      var(--elevation, 0 0 transparent);
+  }
+
+  /*
+   * Contenido visible sin JS (02-arquitectura.md): el script en línea de index.html cambia `no-js` por
+   * `js`. Solo entonces se ocultan los elementos que esperan su animación de entrada.
+   */
+  .js [data-anim-pending] {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Respaldo global de movimiento reducido, como en Gustavo (assets/styles.css:1500-1509). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
