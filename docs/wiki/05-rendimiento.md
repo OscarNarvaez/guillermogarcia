@@ -1,0 +1,45 @@
+# 05 · Rendimiento
+
+El rendimiento es un requisito explícito del cliente. Estos presupuestos los comprueban `pnpm size` (en cada `pnpm check` y en CI)
+y `pnpm lhci` (en CI y cuando el verificador lo pida).
+
+## Presupuestos de peso (gzip)
+
+| Recurso | Límite |
+|---|---|
+| JS inicial (todo lo que carga `index.html` antes de la interacción) | **≤ 150 KB** |
+| Fragmento de Aurora (carga diferida) | **≤ 12 KB** |
+| CSS total | **≤ 25 KB** |
+| Logo del hero, variante de escritorio (AVIF/WebP) | **≤ 80 KB** |
+| Logo del hero, variante móvil | **≤ 40 KB** |
+| Cualquier otra imagen publicada | ≤ 200 KB, en AVIF/WebP. Excepciones de formato: PNG para favicons y JPEG para `og-image.jpg` (las vistas previas de WhatsApp y Facebook no admiten bien AVIF/WebP) |
+| Fuentes | Solo `latin`, `woff2`, variables, ≤ 2 familias |
+
+## Metas de Lighthouse (móvil, `pnpm lhci`)
+
+| Categoría | Mínimo |
+|---|---|
+| Rendimiento | **90** |
+| Accesibilidad | **95** |
+| Buenas prácticas | **95** |
+| SEO | **95** |
+
+Métricas: LCP < 2,5 s, CLS < 0,05, TBT < 200 ms.
+
+## Reglas
+
+1. **Prerender** de toda la página (ver [02-arquitectura.md](02-arquitectura.md#build-y-prerender-ssg)): contenido visible sin JS
+   (ver la regla 7 de [04-animaciones.md](04-animaciones.md)).
+2. **LCP = logo del hero**: `<picture>` con AVIF + WebP y `srcset`/`sizes`, `fetchpriority="high"`, `<link rel="preload">` con `imagesrcset`,
+   y `width`/`height` declarados. Nunca usa `loading="lazy"`.
+3. Imágenes del **primer pantallazo** (logo del hero, logo de la navbar): sin `loading="lazy"`, con `width`/`height`.
+   **Todas las demás**: `loading="lazy"`, `decoding="async"` y `width`/`height` declarados (sin CLS).
+4. **Videos:** `preload="none"` + IntersectionObserver (`rootMargin` ≥ 300 px), como `hydrateVideo` + `initDeferredMedia` de Gustavo
+   (`index.html:660-716`). Sin reproducción automática con `saveData` ni con reduced-motion.
+5. **Embeds de terceros (YouTube/Facebook):** fachada de clic para cargar. **Ningún iframe de terceros en el HTML inicial.**
+   La única petición a terceros permitida antes del clic es la miniatura de YouTube (`i.ytimg.com`), con carga diferida.
+6. **Aurora:** carga diferida y condicionada (ver [04-animaciones.md](04-animaciones.md#aurora-condiciones-de-montaje)); se pausa fuera de pantalla.
+7. **Fuentes:** `font-display: swap`. La fuente de títulos se precarga si hace falta, sin provocar CLS.
+8. Secciones bajo el primer pantallazo: `content-visibility: auto` + `contain-intrinsic-size`, como en Gustavo (`styles.css:434-437`).
+9. **Nada de dependencias pesadas** sin pasar por el verificador (cualquier dependencia nueva de producción debe justificarse por peso).
+10. Listeners de `scroll` y `resize` siempre `passive` y con throttle (rAF); preferir IntersectionObserver y ResizeObserver.
