@@ -11,7 +11,10 @@ import { site } from '@/config/site'
  * - el resultado debe tener entre 8 y 15 dígitos (E.164) y no empezar por 0, porque wa.me exige el número
  *   internacional con su indicativo de país;
  * - 10 dígitos que empiezan por 3 son un celular colombiano SIN el indicativo 57 (el error más probable al
- *   rellenar site.ts): wa.me lo interpretaría como otro país (+30, Grecia). Se rechaza con un mensaje claro;
+ *   rellenar site.ts): wa.me lo interpretaría como otro país (+30, Grecia). Se rechaza con un mensaje claro,
+ *   salvo que el número se escriba como internacional explícito, con `+` o `00` delante: así se admiten los
+ *   números extranjeros de 10 dígitos que empiezan por 3 (p. ej. un fijo belga, `+32 2 …`; P-5 de la
+ *   verificación de la Fase 2);
  * - con indicativo 57 (Colombia) deben seguir exactamente 10 dígitos: celular (3…) o fijo (60…).
  * Si no cumple, se lanza un error: mejor que el build falle a publicar un enlace roto (igual que
  * `customDomain()` en site-url.ts).
@@ -23,6 +26,8 @@ import { site } from '@/config/site'
 const E164 = /^[1-9]\d{7,14}$/
 /** Celular colombiano de 10 dígitos sin el 57 delante. */
 const COLOMBIAN_MOBILE_WITHOUT_CODE = /^3\d{9}$/
+/** Número escrito como internacional explícito: `+` o `00` delante (se ignoran espacios iniciales). */
+const EXPLICIT_INTERNATIONAL = /^\s*(?:\+|00)/
 const COLOMBIA_CODE = '57'
 /** 57 + 10 dígitos: celular (3 + 9) o fijo (60 + 8). */
 const COLOMBIAN_NUMBER = /^57(?:3\d{9}|60\d{8})$/
@@ -30,7 +35,7 @@ const COLOMBIAN_NUMBER = /^57(?:3\d{9}|60\d{8})$/
 export function whatsappUrl(number: string | null, message = ''): string | null {
   if (number === null) return null
   const digits = number.replace(/\D/g, '').replace(/^00/, '')
-  if (COLOMBIAN_MOBILE_WITHOUT_CODE.test(digits)) {
+  if (!EXPLICIT_INTERNATIONAL.test(number) && COLOMBIAN_MOBILE_WITHOUT_CODE.test(digits)) {
     throw new Error(
       `site.whatsapp.number parece un celular colombiano sin el indicativo de país: "${number}". ` +
         `Escríbelo en formato internacional, 57 + 10 dígitos (p. ej. "57 300 123 4567").`,

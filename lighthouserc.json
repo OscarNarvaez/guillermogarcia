@@ -2,7 +2,8 @@
   "ci": {
     "collect": {
       "staticDistDir": "./dist",
-      "numberOfRuns": 3
+      "numberOfRuns": 3,
+      "settings": { "chromeFlags": "--force-prefers-no-reduced-motion --disable-gpu" }
     },
     "assert": {
       "assertions": {

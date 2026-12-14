@@ -1,5 +1,14 @@
 import { site, type SiteConfig } from '@/config/site'
+import { comoVotar as comoVotarContent } from '@/content/comoVotar'
+import type { MediaImage } from '@/content/media'
+import { prensa as prensaContent } from '@/content/prensa'
+import { quienSoy, type CarouselSlide } from '@/content/quienSoy'
 import { absoluteUrl, customDomain, siteUrl } from '@/lib/site-url'
+import {
+  buildStructuredData,
+  serializeJsonLd,
+  type StructuredDataSources,
+} from '@/lib/structured-data'
 
 /**
  * Generadores de SEO a partir de site.ts, usados solo en el build (prerender y postbuild, a través de
@@ -24,21 +33,53 @@ function meta(attribute: 'name' | 'property', key: string, content: string): str
   return `<meta ${attribute}="${key}" content="${escapeHtml(content)}" />`
 }
 
+/** Directivas para los buscadores (las mismas que Gustavo, `index.html:12`). */
+export const ROBOTS_DIRECTIVES =
+  'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
+
+/**
+ * Usuario de X (`@usuario`) a partir de la URL del perfil (`https://x.com/usuario` o `twitter.com`), o
+ * `null` si no hay perfil o la URL no es de un perfil. Para `twitter:site`.
+ */
+export function xHandle(profileUrl: string | null): string | null {
+  if (profileUrl === null) return null
+  let url: URL
+  try {
+    url = new URL(profileUrl)
+  } catch {
+    return null
+  }
+  if (!/^(?:www\.)?(?:x|twitter)\.com$/i.test(url.hostname)) return null
+  const handle = url.pathname.split('/').filter(Boolean)[0] ?? ''
+  return /^\w{1,15}$/.test(handle) ? `@${handle}` : null
+}
+
+/** Opciones del `<head>` además de site.ts: contenido para el JSON-LD y fecha del build. */
+export type HeadOptions = Partial<Omit<StructuredDataSources, 'config'>>
+
 /**
  * Etiquetas del `<head>` que el prerender inserta en el marcador `<!--app-head-->` de index.html:
- * título, descripción, canonical, Open Graph (con `og:locale` es_CO) y X/Twitter.
+ * título, descripción, robots, canonical, `hreflang`, sitemap, región, Open Graph (con `og:locale` es_CO),
+ * X/Twitter y el JSON-LD (src/lib/structured-data.ts). Equivalen a las de Gustavo (`index.html:5-193`).
  */
-export function buildHeadTags(config: SiteConfig = site): string {
+export function buildHeadTags(config: SiteConfig = site, options: HeadOptions = {}): string {
   const url = siteUrl(config)
-  const { title, description, locale, image } = config.seo
+  const { title, description, locale, image, region } = config.seo
   const imageUrl = absoluteUrl(image.path, config)
+  const twitterSite = xHandle(config.social.x)
+  const jsonLd = serializeJsonLd(buildStructuredData({ ...options, config }))
 
   const tags = [
     `<title>${escapeHtml(title)}</title>`,
     meta('name', 'description', description),
-    meta('name', 'robots', 'index, follow, max-image-preview:large'),
+    meta('name', 'robots', ROBOTS_DIRECTIVES),
     meta('name', 'author', config.name),
+    meta('name', 'geo.region', region.code),
+    meta('name', 'geo.placename', region.placename),
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
+    `<link rel="alternate" hreflang="es-CO" href="${escapeHtml(url)}" />`,
+    `<link rel="alternate" hreflang="x-default" href="${escapeHtml(url)}" />`,
+    `<link rel="sitemap" type="application/xml" title="Sitemap" href="${escapeHtml(absoluteUrl('sitemap.xml', config))}" />`,
     meta('property', 'og:type', 'website'),
     meta('property', 'og:site_name', config.name),
     meta('property', 'og:locale', locale),
@@ -55,9 +96,10 @@ export function buildHeadTags(config: SiteConfig = site): string {
     meta('name', 'twitter:description', description),
     meta('name', 'twitter:image', imageUrl),
     meta('name', 'twitter:image:alt', image.alt),
-    // Fase 5 — JSON-LD (Person, WebSite, WebPage, Organization): se añadirá aquí como
-    // `<script type="application/ld+json">…</script>` generado desde `config` y con las URL de `siteUrl()`.
-    // Lo inserta el prerender en el <head> como texto, fuera de React (I-6: ningún componente inyecta HTML).
+    ...(twitterSite === null ? [] : [meta('name', 'twitter:site', twitterSite)]),
+    // JSON-LD: lo inserta el prerender en el <head> como texto, fuera de React (I-6: ningún componente
+    // inyecta HTML). `serializeJsonLd` escapa `<`, `>`, `&`, U+2028 y U+2029, así que no puede cerrar la etiqueta.
+    `<script type="application/ld+json">${jsonLd}</script>`,
   ]
   return tags.join('\n    ')
 }
@@ -73,17 +115,63 @@ export function buildRobotsTxt(config: SiteConfig = site): string {
   ].join('\n')
 }
 
-/** sitemap.xml: siempre, con la URL de `siteUrl()`. `lastmod` en formato AAAA-MM-DD. */
-export function buildSitemapXml(lastmod: string, config: SiteConfig = site): string {
+/** Imágenes propias del contenido que ya existen (las `null` no cuentan, I-14). */
+export interface PageImageSources {
+  readonly slides: readonly CarouselSlide[]
+  readonly ballot: MediaImage | null
+  readonly press: readonly (MediaImage | null)[]
+}
+
+const defaultPageImages: PageImageSources = {
+  slides: quienSoy.slides,
+  ballot: comoVotarContent.ballot.image,
+  press: prensaContent.items.map((item) => (item.kind === 'youtube' ? item.thumbnail : item.image)),
+}
+
+/**
+ * Imágenes de la página para el sitemap (`image:image`, como Gustavo): el logo del hero (su variante más
+ * grande) y las imágenes propias del contenido que ya existan, sin repetir. URL absolutas con `siteUrl()`.
+ */
+export function pageImageUrls(
+  config: SiteConfig = site,
+  sources: PageImageSources = defaultPageImages,
+): string[] {
+  const largestLogo = Math.max(...config.logo.widths)
+  const paths = [
+    `${config.logo.basePath}-${largestLogo}.webp`,
+    ...sources.slides.map((slide) => slide.image?.src ?? null),
+    sources.ballot?.src ?? null,
+    ...sources.press.map((image) => image?.src ?? null),
+  ].filter((path): path is string => path !== null)
+  return [...new Set(paths.map((path) => absoluteUrl(path, config)))]
+}
+
+/**
+ * sitemap.xml: siempre, con la URL de `siteUrl()` y las imágenes de la página (extensión `image` de Google,
+ * como Gustavo). `lastmod` en formato AAAA-MM-DD.
+ */
+export function buildSitemapXml(
+  lastmod: string,
+  config: SiteConfig = site,
+  images: readonly string[] = pageImageUrls(config),
+): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(lastmod)) {
     throw new Error(`lastmod debe tener el formato AAAA-MM-DD: "${lastmod}"`)
   }
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
+    '  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
     '  <url>',
     `    <loc>${escapeHtml(siteUrl(config))}</loc>`,
     `    <lastmod>${lastmod}</lastmod>`,
+    '    <changefreq>weekly</changefreq>',
+    '    <priority>1.0</priority>',
+    ...images.flatMap((image) => [
+      '    <image:image>',
+      `      <image:loc>${escapeHtml(image)}</image:loc>`,
+      '    </image:image>',
+    ]),
     '  </url>',
     '</urlset>',
     '',

@@ -59,7 +59,9 @@ jobs:
         run: pnpm audit --audit-level=high
 
       # Bloqueante: lighthouserc.json hace 3 ejecuciones y aserta la mediana (`median-run`) de las
-      # metas de 05-rendimiento.md. Usa el Chrome que trae el runner.
+      # metas de 05-rendimiento.md. Usa el Chrome que trae el runner, con los flags que fija
+      # lighthouserc.json (`--force-prefers-no-reduced-motion --disable-gpu`): sin GPU y con movimiento,
+      # el mismo caso que `pnpm lhci` en local (05, «Excepción por Aurora»).
       - name: Lighthouse CI (móvil)
         run: pnpm lhci
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { whenIdle } from '@/hooks/idle'
 import { REDUCED_MOTION_QUERY, usePrefersReducedMotion } from '@/hooks/useMediaQuery'
 import { shouldMountAurora, type AuroraEnvironment } from '@/lib/aurora'
 
@@ -26,15 +27,8 @@ export function readAuroraEnvironment(): AuroraEnvironment {
   }
 }
 
-/** Ejecuta `callback` cuando el navegador esté libre (`requestIdleCallback` o, si no existe, `setTimeout`). */
-function whenIdle(callback: () => void): () => void {
-  if (typeof window.requestIdleCallback === 'function') {
-    const id = window.requestIdleCallback(callback, { timeout: 3000 })
-    return () => window.cancelIdleCallback(id)
-  }
-  const id = window.setTimeout(callback, 200)
-  return () => window.clearTimeout(id)
-}
+/** Plazo máximo de `requestIdleCallback` antes de montar Aurora igualmente. */
+const AURORA_IDLE_TIMEOUT_MS = 3000
 
 /**
  * `true` cuando hay que montar Aurora: en el primer momento libre tras hidratar, solo si se cumplen las
@@ -45,6 +39,13 @@ function whenIdle(callback: () => void): () => void {
 export function useAuroraMount(): boolean {
   const [allowed, setAllowed] = useState(false)
   const reducedMotion = usePrefersReducedMotion()
-  useEffect(() => whenIdle(() => setAllowed(shouldMountAurora(readAuroraEnvironment()))), [])
+  useEffect(
+    () =>
+      whenIdle(
+        () => setAllowed(shouldMountAurora(readAuroraEnvironment())),
+        AURORA_IDLE_TIMEOUT_MS,
+      ),
+    [],
+  )
   return allowed && !reducedMotion
 }

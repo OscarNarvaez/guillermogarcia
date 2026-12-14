@@ -43,7 +43,7 @@ export type FacebookPressItem = PressItemBase & { readonly kind: 'facebook' } & 
         readonly image: MediaImage | null
       }
     | {
-        /** URL de la publicación o del video en Facebook. */
+        /** URL de la publicación o del video en Facebook, con `https://` (D-8 rechaza `http://`). */
         readonly url: string
         /** Imagen propia (Facebook no ofrece miniatura pública). */
         readonly image: MediaImage
@@ -52,7 +52,7 @@ export type FacebookPressItem = PressItemBase & { readonly kind: 'facebook' } & 
 
 export interface LinkPressItem extends PressItemBase {
   readonly kind: 'link'
-  /** URL de la nota. */
+  /** URL de la nota, con `https://`: el JSON-LD la publica y D-8 rechaza `http://` (02, «SEO y datos estructurados»). */
   readonly url: string | null
   readonly image: MediaImage | null
 }

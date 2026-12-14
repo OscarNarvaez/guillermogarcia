@@ -3,6 +3,7 @@
 // docs/wiki/02-arquitectura.md#build-y-prerender-ssg
 
 import { rm, writeFile } from 'node:fs/promises'
+import { loadBuildDate } from './build-date.mjs'
 
 const DIST = new URL('../dist/', import.meta.url)
 const SSR_DIR = new URL('../dist-ssr/', import.meta.url)
@@ -17,7 +18,8 @@ const SSR_ENTRY = new URL('entry-server.js', SSR_DIR)
 
 const ssr = /** @type {SsrEntry} */ (await import(SSR_ENTRY.href))
 
-const lastmod = new Date().toISOString().slice(0, 10)
+// La misma fecha que el `dateModified` del JSON-LD: la calculó prerender.mjs (build-date.mjs).
+const lastmod = await loadBuildDate()
 const written = []
 
 await writeFile(new URL('robots.txt', DIST), ssr.buildRobotsTxt())

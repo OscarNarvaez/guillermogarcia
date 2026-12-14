@@ -34,13 +34,18 @@
 // detectan con un análisis simple del texto (`from '…/Aurora'` e `import('…/Aurora')`, sin comentarios).
 // Además, vite.config.ts no declara entradas artificiales para forzar chunks (`input` ni
 // `preserveEntrySignatures`, P-3 de la Fase 2), tampoco en forma abreviada (`{ input }`): el chunk de
-// Aurora debe salir del `import()` real (scripts/vite-entries.mjs).
+// Aurora debe salir del `import()` real (scripts/vite-entries.mjs). Y el JSON-LD del `<head>` es válido: JSON
+// parseable, `@context` de schema.org, nodos Organization/WebSite/WebPage/Person con `@id` únicos que empiezan
+// por la URL canónica + `#` + un fragmento de minúsculas, dígitos y guiones, referencias `@id` existentes, URL
+// absolutas, sin `null` y `WebPage.dateModified` (scripts/json-ld.mjs); y ese `dateModified` es el mismo que el
+// `lastmod` de dist/sitemap.xml (02, «Build y prerender»).
 
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { jsOnlyContent } from './js-only-controls.mjs'
+import { jsonLdDateModified, jsonLdProblems } from './json-ld.mjs'
 import { findArtificialEntries } from './vite-entries.mjs'
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -454,8 +459,9 @@ async function checkViteConfig() {
 /**
  * D-8: el build es la página prerenderizada y funciona bajo un subdirectorio.
  * @param {string} html Contenido de dist/index.html.
+ * @param {string | null} sitemapXml Contenido de dist/sitemap.xml (`null` si no existe).
  */
-function checkStructure(html) {
+function checkStructure(html, sitemapXml) {
   const markup = markupOnly(html)
 
   const root = /<div\b[^>]*\sid\s*=\s*["']?root["']?[^>]*>\s*<([a-z][a-z0-9-]*)/i.exec(markup)
@@ -490,6 +496,29 @@ function checkStructure(html) {
     ok: rootRelative.length === 0,
     detail: rootRelative.length === 0 ? 'ninguna empieza por /' : rootRelative.join(', '),
   })
+
+  const jsonLd = jsonLdProblems(html)
+  structure.push({
+    label: 'JSON-LD válido',
+    ok: jsonLd.problems.length === 0,
+    detail:
+      jsonLd.problems.length === 0
+        ? `${jsonLd.nodes} nodos (${jsonLd.types.join(', ')})`
+        : jsonLd.problems.join('; '),
+  })
+
+  // 02: el `lastmod` del sitemap y el `dateModified` del JSON-LD son la misma fecha (build-date.mjs).
+  const lastmod =
+    sitemapXml === null ? null : (/<lastmod>([^<]+)<\/lastmod>/.exec(sitemapXml)?.[1] ?? null)
+  const modified = jsonLdDateModified(html)
+  structure.push({
+    label: '`lastmod` = `dateModified`',
+    ok: lastmod !== null && lastmod === modified,
+    detail:
+      lastmod !== null && lastmod === modified
+        ? lastmod
+        : `sitemap ${lastmod ?? 'sin lastmod'} ≠ JSON-LD ${modified ?? 'sin dateModified'}`,
+  })
 }
 
 let html = ''
@@ -510,7 +539,14 @@ await checkMonogram(files)
 await checkOtherImages(files)
 checkFonts(files)
 const visibility = checkInitialVisibility(html)
-checkStructure(html)
+/** @type {string | null} */
+let sitemapXml = null
+try {
+  sitemapXml = await readFile(path.join(DIST, 'sitemap.xml'), 'utf8')
+} catch {
+  // Sin sitemap.xml: la fila de `lastmod` falla.
+}
+checkStructure(html, sitemapXml)
 await checkViteConfig()
 
 const labelWidth = Math.max(...rows.map((row) => row.label.length), 'Recurso'.length) + 2

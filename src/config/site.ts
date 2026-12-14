@@ -42,6 +42,19 @@ export interface SiteConfig {
     readonly title: string
     readonly description: string
     readonly locale: 'es_CO'
+    /** Región de la campaña (metas `geo.region`, código ISO 3166-2, y `geo.placename`). */
+    readonly region: { readonly code: string; readonly placename: string }
+    /** Nombre de la organización de campaña (JSON-LD `Organization`). */
+    readonly organizationName: string
+    /** Cargo del candidato en el JSON-LD (`Person.jobTitle`). */
+    readonly jobTitle: string
+    /** Logo cuadrado de la organización (JSON-LD `Organization.logo`), generado por `pnpm images`. */
+    readonly organizationLogo: {
+      /** Ruta relativa a la raíz del sitio. */
+      readonly path: string
+      readonly width: number
+      readonly height: number
+    }
     /** Imagen para vistas previas (Open Graph / X), generada por `pnpm images`. */
     readonly image: {
       /** Ruta relativa a la raíz del sitio. */
@@ -52,6 +65,15 @@ export interface SiteConfig {
       readonly alt: string
     }
   }
+  /**
+   * Foto del candidato para el JSON-LD (`Person.image`): ruta relativa a public/ (WebP/AVIF/JPEG) con sus
+   * medidas reales. `null` mientras no haya una foto real: el JSON-LD no lleva `image` (I-14; nunca el logo).
+   */
+  readonly portrait: {
+    readonly path: string
+    readonly width: number
+    readonly height: number
+  } | null
   /** Logo del hero (LCP), en public/img/brand/ (generado por `pnpm images`). */
   readonly logo: {
     readonly alt: string
@@ -113,6 +135,10 @@ export const site: SiteConfig = {
     title: `${name} | ${office} ${electionYear}`,
     description: `Campaña de ${name} a la ${office} ${electionYear}. ${slogan}: propuestas, cómo votar y sala de prensa.`,
     locale: 'es_CO',
+    region: { code: 'CO-NAR', placename: 'Nariño, Colombia' },
+    organizationName: `Campaña de ${name} a la ${office} ${electionYear}`,
+    jobTitle: `Candidato a la ${office} ${electionYear}`,
+    organizationLogo: { path: 'img/brand/icon-512.png', width: 512, height: 512 },
     image: {
       path: 'img/brand/og-image.jpg',
       type: 'image/jpeg',
@@ -121,6 +147,7 @@ export const site: SiteConfig = {
       alt: `Logo de la campaña de ${name}: ${slogan}`,
     },
   },
+  portrait: null,
   logo: {
     alt: `${name} — ${slogan}`,
     width: 1443,

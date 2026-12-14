@@ -20,12 +20,17 @@ AnimatedContent `distance` 100 y ShinyText `speed` 2). Por eso **todas** las pro
 ### Carga diferida de GSAP
 
 SplitText y AnimatedContent son los únicos que dependen de `gsap` (unos 50 KB gzip). No van en el JS inicial: se piden con
-`import()` (`src/components/ui/motion-components.ts`) **después de hidratar** y **solo sin** `prefers-reduced-motion: reduce`
+`import()` (`src/components/ui/motion-components.ts`) **después de hidratar**, en el **primer momento libre** (`requestIdleCallback`
+con un plazo máximo de 1 s, `MOTION_IDLE_TIMEOUT_MS`), y **solo sin** `prefers-reduced-motion: reduce` **ni** `saveData`
 (`src/hooks/useMotion.ts`). Los envoltorios `Reveal` (AnimatedContent) y `RevealText` (SplitText) de `src/components/ui/Reveal.tsx`
 renderizan, mientras tanto, el mismo contenido con `data-anim-pending` (regla 7): el HTML prerenderizado y el primer render del cliente
-son idénticos (I-12). Con reduced-motion, GSAP no se descarga y el contenido se muestra sin animación; si la carga falla, también, y
-si no termina en **2,5 s** (`MOTION_LOAD_TIMEOUT_MS`), igual: la red de seguridad de 4 s de `index.html` ya no cubre este fragmento,
-porque la hidratación ha empezado. Una vez mostrado así, el contenido no se vuelve a ocultar ni a animar aunque GSAP llegue después.
+son idénticos (I-12). Con reduced-motion o `saveData`, GSAP no se descarga y el contenido se muestra sin animación; si la carga falla,
+también, y si no termina en **2,5 s** (`MOTION_LOAD_TIMEOUT_MS`) contados desde que se decide cargar (tras hidratar, no desde la
+petición: la espera del momento libre entra en el plazo), igual: la red de seguridad de 4 s de `index.html` ya no cubre este fragmento,
+porque la hidratación ha empezado. Una vez mostrado así, el contenido no se vuelve a ocultar ni a animar aunque GSAP llegue después:
+el subtítulo del hero, la primera entrada y visible al cargar, se ve sin parpadeo en cualquier caso.
+Para no crear tareas largas (TBT), cuando GSAP llega **cada entrada pasa a su componente animado en su propia tarea** (`setTimeout`),
+en el orden en que se montaron (el subtítulo del hero, primero), y no todas a la vez en la tarea que evalúa el módulo.
 Ni SplitText ni AnimatedContent registran ScrollTrigger al cargarse (al registrarse arranca un bucle `requestAnimationFrame`
 perpetuo): las entradas `once` usan IntersectionObserver (ver la tabla de adaptaciones).
 Los parámetros limitados de todos los componentes animados están en `src/lib/animation.ts`.

@@ -31,7 +31,7 @@ Cada sección usa `scroll-margin-top` igual a la altura de la navbar.
 | Footer: marca + navegación + redes + crédito "Diseñado por: ZOKY" | Igual, alimentado desde `site.ts`. Redes con la paleta (ver 01) |
 | WhatsApp flotante con etiqueta "CONTACTANOS" flotando en bucle (`styles.css:1203-1233`) | Igual, con la etiqueta "CONTÁCTANOS" (con tilde, ortografía correcta), que entra una sola vez sin flotar en bucle |
 | Página de voluntarios | **Fuera de la v1** |
-| SEO: meta, OG, Twitter, JSON-LD (`Organization`, `WebSite`, `WebPage`, `Person`, `ItemList` de prensa y `VideoObject`), sitemap, robots, CNAME (`index.html:5-193`) | Igual, generado desde `site.ts` y `content/`. `VideoObject` solo para los videos que existan |
+| SEO: meta, OG, Twitter, JSON-LD (`Organization`, `WebSite`, `WebPage`, `Person`, `ItemList` de prensa y `VideoObject`), sitemap, robots, CNAME (`index.html:5-193`) | Igual, generado desde `site.ts` y `content/` (ver 02, «SEO y datos estructurados»). `ItemList` y `VideoObject` solo para las notas y los videos que existan (y el video de «¿Cómo votar?» solo con `uploadDate`); `Person` sin foto mientras no haya una real. Diferencias conscientes: `Person.affiliation` en vez de `worksFor`, `embedUrl` de `youtube-nocookie.com`, sin `Host:` en `robots.txt` ni meta `googlebot` |
 
 ## Comportamiento detallado
 

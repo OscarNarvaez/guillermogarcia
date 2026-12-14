@@ -49,6 +49,14 @@ describe('whatsappUrl()', () => {
     expect(whatsappUrl('+57 602 123 4567')).toBe('https://wa.me/576021234567')
   })
 
+  it('P-5 (Fase 2) · con + o 00 delante, un número extranjero de 10 dígitos que empieza por 3 se acepta', () => {
+    expect(whatsappUrl('+32 2 123 45 67')).toBe('https://wa.me/3221234567')
+    expect(whatsappUrl(' +36 1 234 5678')).toBe('https://wa.me/3612345678')
+    expect(whatsappUrl('0032 2 123 45 67')).toBe('https://wa.me/3221234567')
+    // Sin prefijo internacional sigue siendo, con mucha más probabilidad, un celular colombiano sin el 57.
+    expect(() => whatsappUrl('32 2 123 45 67')).toThrow(/celular colombiano sin el indicativo/)
+  })
+
   it('acepta números internacionales de otros países con su indicativo', () => {
     expect(whatsappUrl('+1 (202) 555-0123')).toBe('https://wa.me/12025550123')
     expect(whatsappUrl('+34 612 345 678')).toBe('https://wa.me/34612345678')

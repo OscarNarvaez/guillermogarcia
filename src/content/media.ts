@@ -30,4 +30,10 @@ export interface MediaVideo {
    * reduced-motion: en esos casos no se carga nada hasta que el usuario pulsa «Reproducir».
    */
   readonly autoplay: boolean
+  /**
+   * Fecha de publicación del video (ISO 8601, AAAA-MM-DD) para el JSON-LD (`VideoObject.uploadDate`, que Google
+   * exige para los resultados de video). Opcional: sin ella **no** se publica el `VideoObject` (nunca se inventa); con
+   * una fecha mal escrita el build falla.
+   */
+  readonly uploadDate?: string
 }

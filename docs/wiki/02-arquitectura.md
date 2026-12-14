@@ -68,6 +68,29 @@ Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, redes
 3. Imágenes → `public/img/<sección>/` en **WebP o AVIF**, con ancho y alto reales declarados en el contenido.
 4. Videos → `public/video/` en MP4 (H.264), con póster en WebP y subtítulos WebVTT en español (obligatorios, WCAG 1.2.2).
 5. Dominio → `site.ts` (`domain`). El build genera `CNAME`, `robots.txt` y `sitemap.xml` automáticamente.
+6. Foto del candidato para el JSON-LD (`Person.image`) → `site.ts` (`portrait`). Mientras sea `null`, el JSON-LD no lleva foto (nunca el logo).
+
+### SEO y datos estructurados
+
+Equivalen a los de Gustavo (`index.html:5-193`: meta en 5-57 y JSON-LD en 58-193; `robots.txt`, `sitemap.xml`) y se generan desde `site.ts` y `content/`:
+
+- **`<head>`** (`buildHeadTags`): título, descripción, `robots` (`index, follow, max-snippet:-1, max-image-preview:large,
+  max-video-preview:-1`), `author`, `geo.region`/`geo.placename` (Nariño), canonical, `hreflang` `es-CO` y `x-default`,
+  `link rel="sitemap"`, Open Graph (`es_CO`, `og-image.jpg` de 1200×630) y X (`summary_large_image`; `twitter:site` solo si
+  `social.x` tiene valor).
+- **JSON-LD** (un `@graph`): `Organization` (la campaña, con el logo cuadrado `icon-512.png`), `WebSite`, `WebPage` y `Person`
+  (nombre y cargo; foto y `sameAs` solo si existen), enlazados por `@id` (`<siteUrl()>#organization`, `#website`, `#webpage`,
+  `#person`). `ItemList` de la Sala de prensa y `VideoObject` **solo** con datos reales (notas con URL o id de YouTube; el video
+  de «¿Cómo votar?» solo si tiene `uploadDate`, que Google exige y nunca se inventa). Un `null` no genera nodo, propiedad ni URL
+  (I-14). Una fecha de video que no sea ISO 8601 (AAAA-MM-DD) o un `id` de nota con algo distinto de minúsculas, dígitos y guiones
+  (forma el fragmento `#video-<id>`) hacen **fallar el build**. Se escapan `<`, `>`, `&`, U+2028 y U+2029. D-8 lo valida en el HTML
+  final y exige `https://` en todas sus URL: una nota de prensa con una URL `http://` hace fallar `pnpm size` (y el CI), no el
+  build. Diferencias con Gustavo: `Person.affiliation` en vez de `worksFor` (el candidato no es empleado de su campaña) y
+  `VideoObject.embedUrl` de `www.youtube-nocookie.com/embed/…` en vez de `www.youtube.com/embed/…` (el mismo reproductor sin
+  cookies de la fachada).
+- **`sitemap.xml`**: la URL de la página con `lastmod`, `changefreq`, `priority` y sus imágenes (`image:image`: el logo del hero y
+  las imágenes propias del contenido que existan). **`robots.txt`**: `Allow: /` y `Sitemap:`. Diferencia con Gustavo: sin `Host:`,
+  una directiva que Google no usa. Tampoco se repite la meta `googlebot`, que diría lo mismo que `robots`.
 
 ## Build y prerender (SSG)
 
@@ -75,8 +98,15 @@ Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, redes
 
 1. Build del cliente en `dist/`.
 2. Build SSR de `src/entry-server.tsx` en `dist-ssr/`.
-3. `scripts/prerender.mjs` renderiza `<App/>` a HTML, lo inserta en `dist/index.html` y añade el JSON-LD.
+3. `scripts/prerender.mjs` renderiza `<App/>` a HTML, lo inserta en `dist/index.html` y añade al `<head>` las etiquetas de SEO
+   (`src/lib/seo.ts`) y el JSON-LD (`src/lib/structured-data.ts`), como texto y fuera de React (I-6).
 4. `scripts/postbuild.mjs` escribe siempre `robots.txt` y `sitemap.xml` (con `siteUrl()`), y `CNAME` **solo** si `site.domain` tiene valor.
+   El `lastmod` del sitemap y el `dateModified` del JSON-LD son la misma fecha (`scripts/build-date.mjs`): la del **último
+   commit** (`git log -1 --format=%cs`) o, si existe, `SOURCE_DATE_EPOCH`; solo sin git, la de hoy (UTC). No es la del día del
+   build: cada rebuild del mismo commit da el mismo `dist/` (build reproducible) y un redespliegue sin cambios no adelanta
+   `lastmod`. En el CI, `actions/checkout` con la profundidad por defecto (1) ya trae el commit HEAD, que es todo lo que hace
+   falta. Se calcula **una sola vez**: el prerender la guarda en `dist-ssr/build-date.txt` y el postbuild la lee de ahí (falla si
+   no existe), así que no pueden divergir; D-8 comprueba además que coinciden en `dist/`.
    Luego borra `dist-ssr/`.
 
 Consecuencia: **todo componente debe poder renderizarse en el servidor.** No se puede acceder a `window`, `document`,
@@ -113,7 +143,7 @@ Dominios de terceros que tendría que admitir (Fase 4; todo lo demás, `'self'`)
 | `img-src` | `https://i.ytimg.com` | Miniatura de un video de YouTube sin miniatura propia | Al acercarse la tarjeta (`loading="lazy"`) |
 | `frame-src` | `https://www.youtube-nocookie.com` | Reproductor de YouTube | **Solo** tras el clic en la fachada |
 
-- El reproductor carga por su cuenta recursos de Google (`googlevideo.com`, `gstatic.com`, `i.ytimg.com`) **dentro del iframe**: los
+- El reproductor carga por su cuenta recursos de Google (`googlevideo.com`, `gstatic.com`, `i.ytimg.com`, entre otros) **dentro del iframe**: los
   rige la política de YouTube, no la del sitio, así que no hace falta añadirlos.
 - Facebook no necesita nada: no hay SDK ni iframe, solo un enlace externo (los enlaces no están sujetos a la CSP).
 - El video propio (`media-src`) y los subtítulos se sirven desde el propio sitio (`'self'`).

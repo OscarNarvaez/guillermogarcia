@@ -4,6 +4,7 @@
 // docs/wiki/02-arquitectura.md#build-y-prerender-ssg
 
 import { readFile, writeFile } from 'node:fs/promises'
+import { buildDate, saveBuildDate } from './build-date.mjs'
 
 const DIST_INDEX = new URL('../dist/index.html', import.meta.url)
 const SSR_ENTRY = new URL('../dist-ssr/entry-server.js', import.meta.url)
@@ -14,7 +15,9 @@ const APP_MARKER = '<!--app-html-->'
 /**
  * @typedef {object} SsrEntry
  * @property {() => string} render HTML de <App/> (renderToString).
- * @property {() => string} buildHeadTags Título, descripción, canonical, Open Graph y X, desde site.ts.
+ * @property {unknown} site Configuración de site.ts.
+ * @property {(config: unknown, options: { dateModified: string }) => string} buildHeadTags Título,
+ *   descripción, canonical, Open Graph, X y JSON-LD, desde site.ts y content/.
  */
 
 /**
@@ -40,8 +43,12 @@ if (!appHtml.trim()) {
   throw new Error('render() devolvió un HTML vacío.')
 }
 
-// El JSON-LD (Fase 5) llega dentro de buildHeadTags(), en el mismo marcador <!--app-head-->.
-let html = replaceMarker(template, HEAD_MARKER, ssr.buildHeadTags())
+// El JSON-LD llega dentro de buildHeadTags(), en el mismo marcador <!--app-head-->, como texto (I-6).
+// `dateModified` (fecha del último commit, build-date.mjs) se calcula aquí una sola vez y se guarda para que
+// postbuild.mjs use la misma en el `lastmod` del sitemap.
+const dateModified = buildDate()
+await saveBuildDate(dateModified)
+let html = replaceMarker(template, HEAD_MARKER, ssr.buildHeadTags(ssr.site, { dateModified }))
 html = replaceMarker(html, APP_MARKER, appHtml)
 
 await writeFile(DIST_INDEX, html)
