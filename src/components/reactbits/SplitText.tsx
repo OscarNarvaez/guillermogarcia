@@ -2,13 +2,23 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import type { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText as GSAPSplitText } from 'gsap/SplitText';
 import { useGSAP } from '@gsap/react';
 
 // ADAPTACIÓN GGR: ScrollTrigger solo se registra si se usa (`trigger` distinto de 'load'): al registrarse arranca
 // un bucle requestAnimationFrame perpetuo aunque no haya disparadores (ver AnimatedContent).
 gsap.registerPlugin(GSAPSplitText, useGSAP);
+
+// ADAPTACIÓN GGR: y solo entonces se descarga. ScrollTrigger ya no se importa de forma estática (arriba solo su
+// tipo) sino con `import()` cuando `trigger` no es 'load', antes de partir el texto. Así no viaja en el
+// fragmento diferido de GSAP, que el sitio (`trigger="load"`) descarga y evalúa (≈ 18 KB gzip con Observer;
+// C-5 del centinela de la Fase 6). Si no llega, el texto se muestra sin animación.
+let scrollTriggerPlugin: typeof ScrollTrigger | null = null;
+const loadScrollTrigger = () =>
+  import('gsap/ScrollTrigger').then(module => {
+    scrollTriggerPlugin = module.ScrollTrigger;
+  });
 
 export type SplitTextEffect = 'rise' | 'fade' | 'blur' | 'flip' | 'pop' | 'skew' | 'wave';
 
@@ -117,6 +127,7 @@ const SplitText = ({
   const liveRef = useRef({ trigger, hoverEffect, accentColor });
   const [fontsLoaded, setFontsLoaded] = useState(fontsAreLoaded);
   const [ready, setReady] = useState(false);
+  const [scrollTriggerLoaded, setScrollTriggerLoaded] = useState(() => scrollTriggerPlugin !== null);
 
   useIsoLayoutEffect(() => {
     onCompleteRef.current = onLetterAnimationComplete;
@@ -157,6 +168,19 @@ const SplitText = ({
       el.getBoundingClientRect();
       if (!fontsAreLoaded()) {
         setFontsLoaded(false);
+        return;
+      }
+
+      // ADAPTACIÓN GGR: con `trigger` distinto de 'load', se parte el texto cuando ScrollTrigger ha llegado
+      // (el efecto se repite con `scrollTriggerLoaded`); mientras tanto sigue con data-anim-pending.
+      if (trigger !== 'load' && !scrollTriggerPlugin) {
+        loadScrollTrigger().then(
+          () => setScrollTriggerLoaded(true),
+          () => {
+            setReady(true);
+            finish();
+          }
+        );
         return;
       }
 
@@ -376,7 +400,7 @@ const SplitText = ({
             busy = null;
           }
           if (revealed) return undefined;
-          if (trigger !== 'load') gsap.registerPlugin(ScrollTrigger);
+          if (trigger !== 'load' && scrollTriggerPlugin) gsap.registerPlugin(scrollTriggerPlugin);
           intro = reveal(true, {
             scrollTrigger:
               trigger === 'load'
@@ -413,7 +437,7 @@ const SplitText = ({
         movers.forEach(node => {
           node.style.translate = '';
         });
-        ScrollTrigger.getAll().forEach(st => {
+        scrollTriggerPlugin?.getAll().forEach(st => {
           if (st.trigger === el) st.kill();
         });
         splitInstance.revert();
@@ -436,7 +460,8 @@ const SplitText = ({
         trigger,
         loop,
         loopDelay,
-        fontsLoaded
+        fontsLoaded,
+        scrollTriggerLoaded
       ],
       scope: ref,
       revertOnUpdate: true

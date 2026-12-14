@@ -52,10 +52,20 @@ describe('Hero', () => {
     expect(next.className).not.toMatch(/animate-/)
   })
 
-  it('el video de fondo está preparado pero, con null, no se renderiza nada', () => {
-    expect(hero.video).toBeNull()
+  it('sin video de fondo en la v1 (C-10 de la Fase 6): ni campo en content/ ni <video> en el hero', () => {
+    expect(Object.keys(hero).sort()).toEqual(['cta', 'next', 'subtitle'])
     const { container } = render(<App />)
-    expect(container.querySelector('video')).toBeNull()
+    expect(container.querySelector('section#inicio video')).toBeNull()
+  })
+
+  it('C-2 (Fase 6) · el CTA no pasa del ancho disponible y puede partir su texto (texto al 200 %)', () => {
+    const { container } = render(<App />)
+    const section = container.querySelector('section#inicio') as HTMLElement
+    const cta = within(section).getByRole('link', { name: hero.cta.label })
+    const classes = cta.className.split(/\s+/)
+    expect(classes).toEqual(expect.arrayContaining(['max-w-full', 'px-5', 'sm:px-7']))
+    expect(classes).not.toContain('whitespace-nowrap')
+    expect(cta.querySelector('svg')?.getAttribute('class')).toMatch(/\bshrink-0\b/)
   })
 
   it('SplitText: total = duration + (n − 1) · delay / 1000 ≤ 0,8 s y desplazamiento ≤ 40 px', () => {
@@ -106,12 +116,16 @@ describe('Propuestas', () => {
     expect(cards).toHaveLength(6)
     expect(propuestas.axes).toHaveLength(6)
     const grid = section.querySelector('ul') as HTMLElement
+    // C-2 (Fase 6): `grid-cols-1` = `minmax(0, 1fr)`; sin él, la pista crece hasta la palabra más larga.
+    expect(grid.className).toMatch(/(^|\s)grid-cols-1(\s|$)/)
     expect(grid.className).toMatch(/\bmd:grid-cols-2\b/)
     expect(grid.className).toMatch(/\blg:grid-cols-3\b/)
     propuestas.axes.forEach((axis, index) => {
       const card = cards[index] as HTMLElement
       expect(card.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
-      expect(within(card).getByRole('heading', { level: 3 })).toHaveTextContent(axis.title)
+      const title = within(card).getByRole('heading', { level: 3 })
+      expect(title).toHaveTextContent(axis.title)
+      expect(title.className).toMatch(/\bwrap-break-word\b/)
       expect(card.textContent).toContain(axis.text)
     })
   })

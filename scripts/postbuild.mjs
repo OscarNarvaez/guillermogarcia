@@ -1,5 +1,5 @@
-// Postbuild: escribe robots.txt y sitemap.xml (siempre, con siteUrl()) y CNAME (solo si site.domain
-// tiene valor) en dist/, y borra dist-ssr/. Funciona igual en Windows y en Linux (solo node:fs).
+// Postbuild: escribe robots.txt, sitemap.xml y 404.html (siempre, con siteUrl()) y CNAME (solo si
+// site.domain tiene valor) en dist/, y borra dist-ssr/. Funciona igual en Windows y en Linux (solo node:fs).
 // docs/wiki/02-arquitectura.md#build-y-prerender-ssg
 
 import { rm, writeFile } from 'node:fs/promises'
@@ -14,6 +14,7 @@ const SSR_ENTRY = new URL('entry-server.js', SSR_DIR)
  * @property {() => string} buildRobotsTxt
  * @property {(lastmod: string) => string} buildSitemapXml
  * @property {() => string | null} buildCname
+ * @property {() => string} build404Html
  */
 
 const ssr = /** @type {SsrEntry} */ (await import(SSR_ENTRY.href))
@@ -27,6 +28,11 @@ written.push('robots.txt')
 
 await writeFile(new URL('sitemap.xml', DIST), ssr.buildSitemapXml(lastmod))
 written.push('sitemap.xml')
+
+// 404 autónoma: GitHub Pages la sirve en cualquier ruta que no existe, a cualquier profundidad, así que no
+// carga nada y enlaza al inicio con la URL absoluta de siteUrl() (src/lib/seo.ts; C-11 de la Fase 6).
+await writeFile(new URL('404.html', DIST), ssr.build404Html())
+written.push('404.html')
 
 const cname = ssr.buildCname()
 const cnamePath = new URL('CNAME', DIST)

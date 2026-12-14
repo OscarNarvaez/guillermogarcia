@@ -2,6 +2,8 @@
 // apunta a un ID que existe. T-5 (I-5): todo enlace externo lleva target="_blank" y rel="noopener noreferrer".
 // Aquí site.ts se sustituye por una versión con TODOS los datos rellenos (WhatsApp y redes), para que T-5
 // cubra los enlaces que hoy no se renderizan por ser null.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import App from '@/App'
@@ -47,15 +49,28 @@ describe('T-3 · secciones y anclas', () => {
     expect(Object.values(sections).map((section) => section.id)).toEqual(WIKI_ANCHORS)
   })
 
-  it('cada sección esqueleto tiene su <h2> de content/ y scroll-margin-top', () => {
+  it('cada sección esqueleto tiene su <h2> de content/ (sin scroll-margin-top propio: ver C-6)', () => {
     render(<App />)
     for (const section of Object.values(sections)) {
       const heading = screen.getByRole('heading', { level: 2, name: section.title })
       const element = heading.closest('section')
       expect(element?.id).toBe(section.id)
       expect(element).toHaveAttribute('aria-labelledby', heading.id)
-      expect(element?.className).toMatch(/\bscroll-mt-18\b/)
+      // C-2 (Fase 6): con el texto al 200 % en móvil, un título largo se parte en vez de desbordar.
+      expect(heading.className).toMatch(/\bwrap-break-word\b/)
+      // Con `scroll-padding-top` en html, un `scroll-mt-*` sumaría el desfase dos veces.
+      expect(element?.className).not.toMatch(/\bscroll-mt-/)
     }
+  })
+
+  it('C-6 (Fase 6) · html tiene scroll-padding-top igual a la altura de la navbar (anclas y foco)', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+    const html = /@layer base\s*\{\s*html\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(html).toMatch(/scroll-padding-top:\s*--spacing\(18\);/)
+    const { container } = render(<App />)
+    const bar = container.querySelector('header .h-18')
+    expect(bar, 'la barra de la navbar mide h-18').not.toBeNull()
+    expect(container.querySelectorAll('[class*="scroll-mt-"]')).toHaveLength(0)
   })
 
   it('la navbar y el footer enlazan las cuatro secciones, y cada href="#…" existe', () => {

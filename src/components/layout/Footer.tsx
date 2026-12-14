@@ -26,6 +26,9 @@ export const FOOTER_GRID_WITHOUT_SOCIAL = 'md:grid-cols-[1.1fr_1fr]'
  * texto, navegación (mismas anclas que la navbar), redes de `site.social` y crédito "Diseñado por: ZOKY".
  * Las redes `null` no se publican en producción (I-14); si no queda ninguna, tampoco el bloque "Síguenos".
  * Redes con la paleta (01-marca): glifo y texto blancos; en hover y en foco, borde y glifo `gold`.
+ * Con el texto al 200 % en móvil (C-2 del centinela de la Fase 6): una columna `grid-cols-1` (`minmax(0, 1fr)`,
+ * no crece hasta la palabra más larga) y la marca se parte. Su navegación es también la alternativa sin JS al
+ * menú móvil (C-3).
  */
 export function Footer() {
   const networks = socialLinks()
@@ -34,12 +37,12 @@ export function Footer() {
     <footer className="surface-dark bg-ggr-950 text-white">
       <div
         data-footer-grid
-        className={`mx-auto grid max-w-[71.75rem] gap-10 px-6 pt-14 pb-8 ${
+        className={`mx-auto grid max-w-[71.75rem] grid-cols-1 gap-10 px-6 pt-14 pb-8 ${
           networks.length > 0 ? FOOTER_GRID_WITH_SOCIAL : FOOTER_GRID_WITHOUT_SOCIAL
         }`}
       >
         <section aria-label={ui.footerBrand} className="grid content-start gap-3">
-          <p className="font-display text-2xl leading-tight font-extrabold tracking-wide uppercase">
+          <p className="font-display text-2xl leading-tight font-extrabold tracking-wide wrap-anywhere uppercase">
             {footer.brand}
           </p>
           <p className="max-w-[32ch] text-white/85">{footer.text}</p>

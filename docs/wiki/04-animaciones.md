@@ -19,7 +19,8 @@ AnimatedContent `distance` 100 y ShinyText `speed` 2). Por eso **todas** las pro
 
 ### Carga diferida de GSAP
 
-SplitText y AnimatedContent son los únicos que dependen de `gsap` (unos 50 KB gzip). No van en el JS inicial: se piden con
+SplitText y AnimatedContent son los únicos que dependen de `gsap` (≈ 35 KB gzip el fragmento `motion-components-*.js`, sin
+ScrollTrigger). No van en el JS inicial: se piden con
 `import()` (`src/components/ui/motion-components.ts`) **después de hidratar**, en el **primer momento libre** (`requestIdleCallback`
 con un plazo máximo de 1 s, `MOTION_IDLE_TIMEOUT_MS`), y **solo sin** `prefers-reduced-motion: reduce` **ni** `saveData`
 (`src/hooks/useMotion.ts`). Los envoltorios `Reveal` (AnimatedContent) y `RevealText` (SplitText) de `src/components/ui/Reveal.tsx`
@@ -32,7 +33,10 @@ el subtítulo del hero, la primera entrada y visible al cargar, se ve sin parpad
 Para no crear tareas largas (TBT), cuando GSAP llega **cada entrada pasa a su componente animado en su propia tarea** (`setTimeout`),
 en el orden en que se montaron (el subtítulo del hero, primero), y no todas a la vez en la tarea que evalúa el módulo.
 Ni SplitText ni AnimatedContent registran ScrollTrigger al cargarse (al registrarse arranca un bucle `requestAnimationFrame`
-perpetuo): las entradas `once` usan IntersectionObserver (ver la tabla de adaptaciones).
+perpetuo): las entradas `once` usan IntersectionObserver (ver la tabla de adaptaciones). Tampoco lo **importan** de forma
+estática: solo lo piden con `import()` las ramas que lo usan (SplitText con `trigger` distinto de `'load'`; AnimatedContent con
+`scrub` u `once={false}`), que el sitio no usa. Así ScrollTrigger y Observer (≈ 18 KB gzip) van en su propio fragmento, que el
+sitio nunca pide, y no en el de GSAP (C-5 del centinela de la Fase 6; `pnpm size` lo comprueba, D-5).
 Los parámetros limitados de todos los componentes animados están en `src/lib/animation.ts`.
 `RevealText` anuncia el texto una sola vez, en un `<p class="sr-only">`, y deja la copia que parte SplitText dentro de un contenedor
 `aria-hidden`: GSAP pone `aria-label` en el elemento partido, y `aria-label` está prohibido en un `<p>` sin rol (axe `aria-prohibited-attr`).
@@ -65,7 +69,8 @@ solo cuando un componente de la lista los necesita.
 7. **Nada oculto sin JS:** el HTML prerenderizado no puede llevar contenido con `opacity: 0`, `visibility: hidden` ni la clase `invisible`
    como estado inicial. El estado oculto previo a una entrada se marca con el atributo `data-anim-pending`, que el CSS solo oculta
    bajo `.js` (ver [02-arquitectura.md](02-arquitectura.md#contenido-visible-sin-js)). El único otro estado oculto del HTML inicial
-   es `data-requires-js`, y solo para **controles** que no funcionan sin JS (flechas, pausa, puntos, «Reproducir»), nunca para
+   es `data-requires-js`, y solo para **controles** que no funcionan sin JS (flechas, pausa, puntos, «Reproducir» y la hamburguesa
+   del menú móvil), nunca para
    contenido; se ocultan solo **sin** la clase `js` (02, D-7). El componente quita el atributo cuando empieza su animación,
    y **de inmediato** si hay `prefers-reduced-motion: reduce`. El HTML estático lo comprueba **D-7** y la retirada con reduced-motion,
    **T-11** (ver 06). Los elementos ocultos por **estado de interfaz** (overlay del menú cerrado, diapositivas inactivas, contenido
@@ -80,7 +85,8 @@ Se monta con `React.lazy` dentro de `requestIdleCallback` (o `setTimeout` como r
   contexto con `failIfMajorPerformanceCaveat: true`: si el navegador solo puede renderizar por software (sin GPU o con la GPU
   desactivada), lo niega, el canvas queda vacío y se sigue viendo el degradado;
 - no hay `prefers-reduced-motion: reduce`;
-- no está activo `navigator.connection.saveData`;
+- no está activo `navigator.connection.saveData` (se lee siempre con `prefersSaveData()` de `src/lib/save-data.ts`, el mismo
+  que usan la carga de GSAP y los videos, para que las tres decisiones no diverjan; C-9 del centinela de la Fase 6);
 - `navigator.hardwareConcurrency` es mayor que 4 (o no se conoce).
 
 Si alguna falla, se queda el **degradado CSS estático** con los colores de la paleta, que también es lo que se ve antes de montarla.
@@ -104,6 +110,8 @@ El canvas tiene `aria-hidden="true"` y `pointer-events: none`.
 | AnimatedContent | Sustituir la clase `invisible` inicial por `data-anim-pending` y quitarlo al iniciar la animación (donde el original hacía `gsap.set(el, { visibility: 'visible' })`, justo antes de que GSAP aplique el estado inicial) y, con reduced-motion, de inmediato | Regla 7 y regla 1 de 05 | Hecha (Fase 2): 2 marcas `// ADAPTACIÓN GGR:`; T-11 y `reactbits-ssr.test.tsx` |
 | AnimatedContent | ScrollTrigger ya no se registra al importar el módulo (al registrarse arranca un bucle `requestAnimationFrame` perpetuo, `_rafBugFix`, aunque no haya disparadores). Las entradas `once` sin `scrub` usan un IntersectionObserver equivalente (`rootMargin` inferior de −`threshold`·100 %; también se reproducen si el bloque ya quedó por encima de la vista) que se desconecta al dispararse; ScrollTrigger solo se registra con `scrub` o `once={false}` | Regla 10 de 05 (preferir IntersectionObserver) y «mejor rendimiento» (C-8 del centinela de la Fase 3) | Hecha (Fase 3): 2 marcas `// ADAPTACIÓN GGR:` más (4 en total); `scroll-trigger.test.tsx` y comprobación en el navegador (0 llamadas a rAF de `motion-components` con la página quieta) |
 | SplitText | ScrollTrigger solo se registra si `trigger` no es `'load'` (el sitio usa `'load'`), por el mismo bucle perpetuo | Igual que la fila anterior (C-8) | Hecha (Fase 3): 1 marca `// ADAPTACIÓN GGR:` más (3 en total); `scroll-trigger.test.tsx` |
+| SplitText | ScrollTrigger ya no se importa de forma estática (solo su tipo): con `trigger` distinto de `'load'`, el efecto lo pide con `import()` y parte el texto cuando llega (se repite con el estado `scrollTriggerLoaded`; mientras tanto, `data-anim-pending`); si no llega, el texto se muestra sin animación. La limpieza usa la referencia cargada. Con `trigger="load"` (el sitio) no cambia nada: ni petición ni animación distinta | C-5 del centinela de la Fase 6: ScrollTrigger y Observer (≈ 18 KB gzip) viajaban en el fragmento de GSAP sin usarse (51,5 → 34,7 KB gzip) | Hecha (Fase 6): 2 marcas `// ADAPTACIÓN GGR:` más (5 en total); `scroll-trigger.test.tsx`, D-5 de `pnpm size` y comprobación en el navegador (subtítulo animado igual que antes y 0 peticiones de `ScrollTrigger-*.js`) |
+| AnimatedContent | ScrollTrigger tampoco se importa de forma estática: con `scrub` u `once={false}`, se pide con `import()` y se crea dentro del mismo `gsap.context` (`ctx.add`, así `ctx.revert()` lo deshace); si el componente se desmonta antes, no se crea, y si el fragmento no carga, la entrada se muestra terminada (`tl.progress(1)`) | Igual que la fila anterior (C-5 de la Fase 6) | Hecha (Fase 6): 2 marcas `// ADAPTACIÓN GGR:` más (6 en total); `scroll-trigger.test.tsx` y D-5 |
 | ShinyText, ClickSpark | Ninguna: la versión actual del registro (TS-TW) ya acepta `disabled` (regla 5), y los dos solo tocan `window`/`document` dentro de efectos (seguros en SSR) | — | No requiere adaptación (Fase 2). ClickSpark lo recibe en la navbar; ShinyText, en la Fase 3 |
 | Aurora | (1) Su contexto WebGL2 se pide con `failIfMajorPerformanceCaveat: true`: es el único de la página (el montaje ya no crea uno de prueba). (2) La compilación y el enlazado del shader no bloquean: sin consultar `COMPILE_STATUS`/`LINK_STATUS` al pedirlos; con `KHR_parallel_shader_compile` se espera en rAF a `COMPLETION_STATUS_KHR` y solo entonces se consulta `LINK_STATUS` y se empieza a dibujar (sin la extensión, como el original). (3) Si se desmonta antes, libera el programa y los shaders. El montaje diferido y condicionado lo hacen `ui/AuroraBackdrop.tsx` y `hooks/useAuroraMount.ts` | Excepción por Aurora de 05 («cualquier mejora que reduzca ese coste»): el contexto de prueba (0,24–0,9 s) y el enlazado síncrono (0,2–0,25 s) eran dos tareas largas (C-2 del centinela de la Fase 3) | Hecha (Fase 3): 5 marcas `// ADAPTACIÓN GGR:`; `aurora-webgl.test.tsx` |
 | SpotlightCard | Sus 3 capas decorativas (haz de luz) usaban la clase `opacity-0` en reposo, que D-7 prohíbe. Se sustituye por el atributo `data-spotlight-idle`, al que `src/index.css` da `opacity: 0`; el componente pone su opacidad en línea al moverse el haz. Las capas siguen con `aria-hidden` | D-7 (las capas son decorativas y vacías, no contenido) | Hecha (Fase 3): 1 marca `// ADAPTACIÓN GGR:`; `reactbits-ssr.test.tsx` y `sections.test.tsx` |

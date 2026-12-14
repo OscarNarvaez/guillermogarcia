@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { whenIdle } from '@/hooks/idle'
 import { REDUCED_MOTION_QUERY, usePrefersReducedMotion } from '@/hooks/useMediaQuery'
+import { prefersSaveData } from '@/lib/save-data'
 
 /**
  * Carga diferida de GSAP (SplitText y AnimatedContent, 04-animaciones; 05-rendimiento, regla 11).
@@ -114,13 +115,6 @@ export function loadMotionComponents(): Promise<void> {
     )
   }
   return promise
-}
-
-type NavigatorWithConnection = Navigator & { connection?: { saveData?: boolean } }
-
-/** `saveData` activo (ahorro de datos): no se descarga GSAP, como no se monta Aurora (04). */
-function prefersSaveData(): boolean {
-  return (navigator as NavigatorWithConnection).connection?.saveData === true
 }
 
 /**

@@ -5,7 +5,9 @@
 //   componentes no usan `transition-colors`, `transition-all` ni la clase `transition` sola (incluyen
 //   `outline-color` y, la última, `box-shadow`) sino `transition-ui`, que solo anima color, fondo, borde,
 //   subrayado, fill y stroke. Tampoco `transition-[…outline…]`, y un elemento `focus-dual` (cuyo halo es una
-//   sombra) no anima `box-shadow` (C-6 y C-9 del centinela de la Fase 4).
+//   sombra) no anima `box-shadow` (C-6 y C-9 del centinela de la Fase 4);
+// - C-9 del centinela de la Fase 6: `navigator.connection` (ahorro de datos) solo se lee en src/lib/save-data.ts,
+//   para que Aurora, GSAP y los videos decidan con la misma condición (04 y 05, regla 4).
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -129,5 +131,21 @@ describe('P-4 · el anillo de foco no transiciona', () => {
   it('los controles con transición de color la usan (los carruseles, como muestra)', () => {
     const carousel = code(resolve(SRC, 'components/ui/Carousel.tsx'))
     expect(carousel).toMatch(/\btransition-ui\b/)
+  })
+})
+
+describe('C-9 (Fase 6) · una sola lectura de saveData', () => {
+  it('solo src/lib/save-data.ts lee navigator.connection; Aurora, GSAP y los videos usan prefersSaveData', () => {
+    const readers = files.filter((file) => /\.connection\b|\bsaveData\s*===/.test(code(file)))
+    expect(readers.map((file) => relative(ROOT, file).replaceAll('\\', '/'))).toEqual([
+      'src/lib/save-data.ts',
+    ])
+    for (const user of [
+      'src/hooks/useAuroraMount.ts',
+      'src/hooks/useMotion.ts',
+      'src/lib/video.ts',
+    ]) {
+      expect(code(resolve(ROOT, user)), user).toMatch(/\bprefersSaveData\(\)/)
+    }
   })
 })

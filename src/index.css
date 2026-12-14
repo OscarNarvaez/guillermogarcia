@@ -61,6 +61,13 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    /*
+     * Altura de la navbar fija (`h-18` en Navbar.tsx; las dos en rem, así que crecen juntas con el texto
+     * ampliado): las anclas y el foco que se desplaza a la vista nunca quedan debajo de ella (WCAG 2.4.11;
+     * C-6 del centinela de la Fase 6). Sustituye al `scroll-margin-top` de cada sección, que solo valía
+     * para las anclas (los dos a la vez sumarían el desfase).
+     */
+    scroll-padding-top: --spacing(18);
   }
 
   body {

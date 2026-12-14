@@ -7,7 +7,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App'
-import { CAROUSEL_INTERVAL_MS, Carousel } from '@/components/ui/Carousel'
+import { CAROUSEL_INTERVAL_MS, Carousel, SCROLL_STALL_MS } from '@/components/ui/Carousel'
 import { quienSoy } from '@/content/quienSoy'
 import { ui } from '@/content/ui'
 import { REDUCED_MOTION_QUERY } from '@/hooks/useMediaQuery'
@@ -284,5 +284,109 @@ describe('Carrusel · flechas, puntos y teclado', () => {
     expect(status.textContent).toBe('')
     fireEvent.click(screen.getByRole('button', { name: ui.nextSlide }))
     expect(status.textContent).toBe(`${ui.slideAnnouncement} 2 ${ui.slideOf} 3: Rótulo dos`)
+  })
+})
+
+/**
+ * C-1 del centinela de la Fase 6: el scroll suave de un cambio pedido (flechas, puntos, teclado) puede
+ * quedarse quieto más de 250 ms al empezar. Ni esa pausa ni un `scrollend` antes de llegar deben devolver el
+ * carrusel a la diapositiva anterior ni anunciar otra: el índice se fija al empezar y no se recalcula hasta
+ * que el desplazamiento termina. jsdom no tiene scroll suave: se maqueta el riel (3 diapositivas de 1000 px)
+ * y se mueve `scrollLeft` a mano; `scrollTo` no hace nada, como un scroll suave que aún no ha avanzado.
+ */
+describe('Carrusel · C-1 (Fase 6): el desplazamiento programático no se recalcula a mitad', () => {
+  const STEP = 1000
+
+  function layOutSlideshow() {
+    const view = renderCarousel()
+    const track = screen.getByRole('group', { name: ui.carouselSlides })
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: STEP })
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 3 * STEP })
+    Object.defineProperty(track, 'scrollLeft', { configurable: true, writable: true, value: 0 })
+    ;[...track.children].forEach((child, index) => {
+      child.getBoundingClientRect = () => ({ left: index * STEP, width: STEP }) as DOMRect
+    })
+    const scrollTo = vi.fn()
+    track.scrollTo = scrollTo as unknown as typeof track.scrollTo
+    const status = view.container.querySelector('[data-carousel-status]') as HTMLElement
+    /** Mueve el riel y emite `scroll` (y `scrollend` si se pide), como el navegador. */
+    const scrollAt = (left: number, end = false) =>
+      act(() => {
+        track.scrollLeft = left
+        track.dispatchEvent(new Event('scroll'))
+        if (end) track.dispatchEvent(new Event('scrollend'))
+      })
+    return { track, status, scrollTo, scrollAt }
+  }
+
+  const said = (n: number, label: string) =>
+    `${ui.slideAnnouncement} ${n} ${ui.slideOf} 3: ${label}`
+
+  it('una pausa de 300 ms y un scrollend prematuro no lo devuelven a la anterior', () => {
+    const { status, scrollTo, scrollAt } = layOutSlideshow()
+    fireEvent.click(screen.getByRole('button', { name: ui.nextSlide }))
+    expect(activeDot()).toBe(1)
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: STEP, behavior: 'smooth' })
+    // El scroll suave avanza 17 px y se queda quieto: antes, la red de seguridad de 250 ms lo daba por
+    // terminado, leía esa posición (diapositiva 1) y volvía atrás anunciando «Diapositiva 1 de 3».
+    scrollAt(17)
+    advance(300)
+    expect(activeDot()).toBe(1)
+    expect(status.textContent).toBe(said(2, 'Rótulo dos'))
+    act(() => {
+      screen.getByRole('group', { name: ui.carouselSlides }).dispatchEvent(new Event('scrollend'))
+    })
+    expect(activeDot()).toBe(1)
+    scrollAt(600)
+    scrollAt(STEP, true)
+    expect(activeDot()).toBe(1)
+    expect(status.textContent).toBe(said(2, 'Rótulo dos'))
+    // Terminado el desplazamiento programático, el índice vuelve a seguir lo que desliza el usuario.
+    scrollAt(2 * STEP, true)
+    expect(activeDot()).toBe(2)
+    expect(status.textContent).toBe(said(3, 'Rótulo tres'))
+  })
+
+  it('respaldo (también sin scrollend): si se queda quieto SCROLL_STALL_MS sin llegar, termina sin recalcular', () => {
+    const { status, scrollAt } = layOutSlideshow()
+    fireEvent.click(screen.getByRole('button', { name: ui.nextSlide }))
+    scrollAt(17)
+    advance(SCROLL_STALL_MS - 1)
+    expect(activeDot()).toBe(1)
+    advance(1)
+    expect(activeDot()).toBe(1)
+    expect(status.textContent).toBe(said(2, 'Rótulo dos'))
+    expect(SCROLL_STALL_MS).toBeGreaterThan(250)
+    // Ya no hay desplazamiento programático pendiente: el riel vuelve a mandar.
+    scrollAt(2 * STEP, true)
+    expect(activeDot()).toBe(2)
+  })
+
+  it('si el usuario lo interrumpe (pointerdown), el índice sigue al riel', () => {
+    const { track, status, scrollAt } = layOutSlideshow()
+    fireEvent.click(screen.getByRole('button', { name: ui.nextSlide }))
+    scrollAt(300)
+    expect(activeDot()).toBe(1)
+    fireEvent.pointerDown(track)
+    scrollAt(0, true)
+    expect(activeDot()).toBe(0)
+    expect(status.textContent).toBe(said(1, 'Rótulo uno'))
+  })
+
+  it('→ dos veces seguidas: va a la tercera sin pasar por un índice intermedio anunciado', () => {
+    const { status, scrollTo, scrollAt } = layOutSlideshow()
+    const next = screen.getByRole('button', { name: ui.nextSlide })
+    fireEvent.click(next)
+    scrollAt(400)
+    fireEvent.click(next)
+    expect(activeDot()).toBe(2)
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 2 * STEP, behavior: 'smooth' })
+    scrollAt(1100)
+    advance(300)
+    scrollAt(1500, true)
+    expect(activeDot()).toBe(2)
+    scrollAt(2 * STEP, true)
+    expect(activeDot()).toBe(2)
+    expect(status.textContent).toBe(said(3, 'Rótulo tres'))
   })
 })

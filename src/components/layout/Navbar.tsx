@@ -51,6 +51,12 @@ function WriteUsCta({
  * - enlaces y CTA "Escríbenos" a la derecha en > 900 px; hamburguesa en ≤ 900 px;
  * - al pasar de 24 px de scroll gana sombra y opacidad (microinteracción de ≤ 250 ms);
  * - ClickSpark `gold` en los clics (sustituye al "burst"), desactivado con reduced-motion.
+ * - Texto ampliado (WCAG 1.4.4 y 1.4.10; C-2 del centinela de la Fase 6): el monograma no es texto, así que
+ *   su tamaño va en px (159 px de ancho = 48 px de alto, el `sizes` de BrandMonogram) y encoge con su
+ *   proporción (`max-w-full`, `h-auto`) cuando el texto al 200 % agranda la hamburguesa y los márgenes; la
+ *   hamburguesa no encoge y siempre queda dentro de la pantalla.
+ * - Sin JS, la hamburguesa no se muestra (`data-requires-js`, C-3): el overlay solo existe con React. La
+ *   navegación sigue al alcance en el footer, que repite los mismos enlaces.
  *
  * Menú móvil: el overlay solo se renderiza abierto (nunca oculto con clases, D-7) y es hermano del
  * `<header>`, para poder dejar `inert` al resto de la página. Mientras está abierto: foco en el primer enlace,
@@ -162,9 +168,9 @@ export function Navbar() {
               type="button"
               onClick={scrollToTop}
               aria-label={`${site.name}: ${ui.backToTop}`}
-              className="-ml-1 shrink-0 rounded-lg p-1"
+              className="-ml-1 min-w-0 rounded-lg p-1"
             >
-              <BrandMonogram className="block h-12 w-auto" />
+              <BrandMonogram className="block h-auto w-[159px] max-w-full" />
             </button>
 
             <nav aria-label={ui.mainNav} className="hidden min-[901px]:block">
@@ -190,11 +196,12 @@ export function Navbar() {
             <button
               ref={toggleRef}
               type="button"
+              data-requires-js=""
               aria-expanded={open}
               aria-controls={MOBILE_MENU_ID}
               aria-label={ui.openMenu}
               onClick={() => setOpen((value) => !value)}
-              className="grid size-11 place-items-center rounded-xl border border-ggr-900/25 text-ggr-900 transition-ui duration-200 ease-out hover:bg-ggr-900/10 min-[901px]:hidden"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-ggr-900/25 text-ggr-900 transition-ui duration-200 ease-out hover:bg-ggr-900/10 min-[901px]:hidden"
             >
               <MenuIcon className="size-6" />
             </button>

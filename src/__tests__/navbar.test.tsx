@@ -236,3 +236,41 @@ describe('Navbar · monograma, scroll y escritorio', () => {
     )
   })
 })
+
+describe('Navbar · sin JS y texto ampliado (centinela de la Fase 6)', () => {
+  it('C-3 · la hamburguesa solo se muestra con JS (data-requires-js) y el footer repite la navegación', () => {
+    const { toggle, container } = renderApp()
+    expect(toggle).toHaveAttribute('data-requires-js')
+    // Sin JS, la alternativa visible: los mismos enlaces en el footer (que no dependen de JS).
+    const footerNav = within(container.querySelector('footer') as HTMLElement).getByRole(
+      'navigation',
+      { name: ui.footerNav },
+    )
+    expect(footerNav.closest('[data-requires-js]')).toBeNull()
+    expect([...footerNav.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual(
+      navigation.map((link) => link.href),
+    )
+  })
+
+  it('C-2 · el monograma va en px y encoge con su proporción; la hamburguesa no encoge', () => {
+    const { toggle } = renderApp()
+    const home = screen.getByRole('button', { name: `${site.name}: ${ui.backToTop}` })
+    const img = home.querySelector('img') as HTMLImageElement
+    const classes = img.className.split(/\s+/)
+    // 159 px de ancho = 48 px de alto con la proporción del recorte (sin rem: no crece con el texto).
+    expect(Math.round((48 * site.monogram.width) / site.monogram.height)).toBe(159)
+    expect(classes).toEqual(expect.arrayContaining(['w-[159px]', 'max-w-full', 'h-auto']))
+    expect(classes.some((name) => /^(?:h|size)-(?:\d|\[)/.test(name))).toBe(false)
+    expect(home.className.split(/\s+/)).toContain('min-w-0')
+    expect(home.className).not.toMatch(/\bshrink-0\b/)
+    expect(toggle.className.split(/\s+/)).toContain('shrink-0')
+  })
+
+  it('C-2 · el footer usa una columna minmax(0, 1fr) en móvil y su marca se parte', () => {
+    const { container } = renderApp()
+    const grid = container.querySelector('[data-footer-grid]') as HTMLElement
+    expect(grid.className.split(/\s+/)).toContain('grid-cols-1')
+    const brand = grid.querySelector('p') as HTMLElement
+    expect(brand.className).toMatch(/\bwrap-anywhere\b/)
+  })
+})

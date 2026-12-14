@@ -7,7 +7,7 @@ import App from '@/App'
  * scripts/postbuild.mjs, que leen de aquí la configuración (`site`) y los generadores de SEO.
  */
 export { site } from '@/config/site'
-export { buildCname, buildHeadTags, buildRobotsTxt, buildSitemapXml } from '@/lib/seo'
+export { build404Html, buildCname, buildHeadTags, buildRobotsTxt, buildSitemapXml } from '@/lib/seo'
 
 /** HTML de la aplicación para el marcador <!--app-html--> de index.html. */
 export function render(): string {

@@ -84,6 +84,12 @@ export const ui = {
   readArticle: 'Leer la nota',
   /** Meses para las fechas de las notas («21 ene 2026», como Gustavo). */
   months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
+
+  /** Página 404 (dist/404.html, la genera el build: C-11 del centinela de la Fase 6). */
+  notFoundTitle: 'Página no encontrada',
+  notFoundText:
+    'La dirección que abriste no existe o cambió. Puedes seguir desde el inicio del sitio.',
+  notFoundBack: 'Volver al inicio',
 } as const
 
 export type UiLabels = typeof ui

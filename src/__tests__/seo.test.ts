@@ -2,7 +2,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import indexHtml from '../../index.html?raw'
 import { site, type SiteConfig } from '@/config/site'
+import { ui } from '@/content/ui'
+import { palette } from '@/lib/palette'
 import {
+  build404Html,
   buildCname,
   buildHeadTags,
   buildRobotsTxt,
@@ -176,6 +179,42 @@ describe('robots.txt, sitemap.xml y CNAME', () => {
   it('CNAME solo existe si hay dominio', () => {
     expect(buildCname()).toBeNull()
     expect(buildCname(withDomain('Ejemplo.co'))).toBe('ejemplo.co\n')
+  })
+})
+
+describe('404.html (C-11 del centinela de la Fase 6)', () => {
+  it('autónoma: sin scripts, hojas de estilo, imágenes ni rutas relativas; solo enlaza a siteUrl()', () => {
+    for (const config of [site, withDomain('ejemplo.co')]) {
+      const html = build404Html(config)
+      expect(html).not.toMatch(/<(?:script|link|img|picture|iframe|video)\b/i)
+      const urls = [...html.matchAll(/\s(?:href|src|srcset)="([^"]*)"/g)].map((match) => match[1])
+      expect(urls).toEqual([siteUrl(config)])
+    }
+    expect(build404Html()).toContain(`<a href="${FALLBACK}">${ui.notFoundBack}</a>`)
+    expect(build404Html(withDomain('ejemplo.co'))).toContain('<a href="https://ejemplo.co/">')
+  })
+
+  it('lang="es", noindex, un solo <h1> con el texto de ui.ts y colores solo de la paleta', () => {
+    const html = build404Html()
+    expect(html).toMatch(/^<!doctype html>\s*<html lang="es">/)
+    expect(html).toContain('<meta name="robots" content="noindex" />')
+    expect(html.match(/<h1\b/g)).toHaveLength(1)
+    expect(html).toContain(`<h1>${ui.notFoundTitle}</h1>`)
+    expect(html).toContain(`<title>${ui.notFoundTitle} · ${site.name}</title>`)
+    const colors = new Set(Object.values(palette).map((hex) => hex.toLowerCase()))
+    const used = html.match(/#[0-9a-f]{3,8}\b/gi) ?? []
+    expect(used.length).toBeGreaterThan(0)
+    for (const hex of used) expect(colors.has(hex.toLowerCase()), hex).toBe(true)
+    expect(html).not.toMatch(/rgba?\(/)
+  })
+
+  it('texto al 200 % sin scroll horizontal (WCAG 1.4.10): el <main> de la rejilla puede encogerse y partir palabras', () => {
+    // `body` es una rejilla centrada: sin `min-width: 0` el <main> toma el ancho mínimo de «ENCONTRADA»
+    // y a 375 px con texto al 200 % desborda (460 px medidos en Brave).
+    const main = /\n\s*main \{([^}]*)\}/.exec(build404Html())?.[1] ?? ''
+    expect(main).toMatch(/(?:^|;)\s*width: 100%;/)
+    expect(main).toMatch(/min-width: 0;/)
+    expect(main).toMatch(/overflow-wrap: break-word;/)
   })
 })
 

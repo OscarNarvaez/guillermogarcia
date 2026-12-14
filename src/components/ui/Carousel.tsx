@@ -51,6 +51,22 @@ interface CarouselProps {
 /** Quién controla la reproducción: `auto` (avanza salvo con reduced-motion) o la elección del usuario. */
 type PlayState = 'auto' | 'playing' | 'paused'
 
+/**
+ * Desplazamiento programático que deja de moverse sin llegar a su destino: tras este tiempo sin eventos
+ * `scroll`, se da por terminado **sin** recalcular el índice. El scroll suave puede quedarse quieto más de
+ * 250 ms entre dos fotogramas al empezar (medido: 220–250 ms en escritorio; más en un móvil modesto), así
+ * que ni ese hueco ni un `scrollend` antes de llegar cuentan como el final (C-1 del centinela de la Fase 6).
+ */
+export const SCROLL_STALL_MS = 1000
+
+/** Tolerancia (px) para dar por alcanzada la posición de destino (subpíxeles y redondeos de scroll-snap). */
+const SCROLL_REACHED_PX = 2
+
+interface ScrollTarget {
+  readonly index: number
+  readonly left: number
+}
+
 const wrap = (index: number, count: number) => ((index % count) + count) % count
 const clamp = (index: number, max: number) => Math.min(Math.max(index, 0), max)
 
@@ -133,8 +149,11 @@ export function Carousel({
   const trackRef = useRef<HTMLDivElement>(null)
   const prevRef = useRef<HTMLButtonElement>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
-  /** Destino de un desplazamiento programático en curso (mientras dura, el scroll no cambia el índice). */
-  const scrollTargetRef = useRef<number | null>(null)
+  /**
+   * Desplazamiento programático en curso (flechas, puntos, teclado o autoavance): el índice pedido y la
+   * posición del riel a la que va. Se fija al empezar y, mientras dura, el scroll **no** recalcula el índice.
+   */
+  const scrollTargetRef = useRef<ScrollTarget | null>(null)
   const [index, setIndex] = useState(0)
   /**
    * Último índice al que se puede llegar. `slideshow`: la última diapositiva. `cards`: hasta medir, también
@@ -245,8 +264,10 @@ export function Carousel({
     const distance = slideStep(track)
     const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth)
     const left = cards ? Math.min(index * distance, maxScroll) : index * distance
-    if (Math.abs(track.scrollLeft - left) < 2) return
-    scrollTargetRef.current = index
+    // Ya en su sitio no hay nada que hacer, salvo que siga en curso un desplazamiento hacia otra diapositiva
+    // (el usuario volvió antes de que se moviera): entonces se pide este destino, que cancela el anterior.
+    if (Math.abs(track.scrollLeft - left) < SCROLL_REACHED_PX && !scrollTargetRef.current) return
+    scrollTargetRef.current = { index, left }
     const smooth = !window.matchMedia(REDUCED_MOTION_QUERY).matches
     if (typeof track.scrollTo === 'function') {
       track.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' })
@@ -256,51 +277,60 @@ export function Carousel({
   }, [index, cards])
 
   // El índice sigue al riel cuando lo desliza el usuario (listener pasivo y limitado con rAF, 05 regla 10).
+  // Un desplazamiento programático no cambia el índice, ni a mitad ni al terminar: el índice ya es el pedido
+  // desde que empezó (C-1 del centinela de la Fase 6). Termina cuando
+  // - el riel llega a la posición de destino (en cualquier evento `scroll` o en `scrollend`);
+  // - el usuario lo interrumpe (`pointerdown` o `wheel`): desde ahí, el índice vuelve a seguir al riel;
+  // - o se queda quieto `SCROLL_STALL_MS` sin llegar (respaldo, también sin `scrollend` nativo).
+  // Un `scrollend` antes de llegar no lo termina: el scroll suave puede pararse un momento y seguir.
   useEffect(() => {
     const track = trackRef.current
     if (!track) return undefined
     let frame = 0
-    let release = 0
+    let stall = 0
     const current = () => normalize(Math.round(track.scrollLeft / Math.max(1, slideStep(track))))
     /** Fuera de un desplazamiento programático, un índice distinto solo puede venir del usuario. */
     const follow = () => {
       const next = current()
       if (next !== indexRef.current) goTo(next)
     }
+    const reached = (target: ScrollTarget) =>
+      Math.abs(track.scrollLeft - target.left) < SCROLL_REACHED_PX
+    const endProgrammatic = () => {
+      window.clearTimeout(stall)
+      scrollTargetRef.current = null
+    }
     const sync = () => {
       frame = 0
-      const target = scrollTargetRef.current
-      if (target !== null) {
-        if (current() !== target) return
-        scrollTargetRef.current = null
-        return
-      }
-      follow()
+      if (scrollTargetRef.current === null) follow()
     }
     const onScroll = () => {
-      // Red de seguridad por si el navegador no emite `scrollend`.
-      window.clearTimeout(release)
-      release = window.setTimeout(onScrollEnd, 250)
-      if (!frame) frame = window.requestAnimationFrame(sync)
+      const target = scrollTargetRef.current
+      if (target === null) {
+        if (!frame) frame = window.requestAnimationFrame(sync)
+      } else if (reached(target)) {
+        endProgrammatic()
+      } else {
+        window.clearTimeout(stall)
+        stall = window.setTimeout(endProgrammatic, SCROLL_STALL_MS)
+      }
     }
     const onScrollEnd = () => {
-      scrollTargetRef.current = null
-      follow()
-    }
-    const onUserScroll = () => {
-      scrollTargetRef.current = null
+      const target = scrollTargetRef.current
+      if (target === null) follow()
+      else if (reached(target)) endProgrammatic()
     }
     track.addEventListener('scroll', onScroll, { passive: true })
     track.addEventListener('scrollend', onScrollEnd)
-    track.addEventListener('pointerdown', onUserScroll, { passive: true })
-    track.addEventListener('wheel', onUserScroll, { passive: true })
+    track.addEventListener('pointerdown', endProgrammatic, { passive: true })
+    track.addEventListener('wheel', endProgrammatic, { passive: true })
     return () => {
       track.removeEventListener('scroll', onScroll)
       track.removeEventListener('scrollend', onScrollEnd)
-      track.removeEventListener('pointerdown', onUserScroll)
-      track.removeEventListener('wheel', onUserScroll)
+      track.removeEventListener('pointerdown', endProgrammatic)
+      track.removeEventListener('wheel', endProgrammatic)
       if (frame) window.cancelAnimationFrame(frame)
-      window.clearTimeout(release)
+      window.clearTimeout(stall)
     }
   }, [normalize, goTo])
 

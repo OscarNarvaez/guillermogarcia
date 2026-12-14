@@ -22,7 +22,10 @@ interface SectionProps {
 
 /**
  * Sección de la página con su ancla, su `<h2>` desde src/content/ y `aria-labelledby` (I-3):
- * - `scroll-mt-18`: `scroll-margin-top` = altura de la navbar (`h-18`, 72 px), para que el ancla no quede debajo;
+ * - `<h2>` con `wrap-break-word`: con el texto al 200 % en móvil, «PROPUESTAS» no cabe y se parte en vez de
+ *   desbordar la página (C-2 del centinela de la Fase 6);
+ * - sin `scroll-margin-top`: el desfase de la navbar fija lo pone `scroll-padding-top` en `html` (src/index.css),
+ *   que vale para las anclas y para el foco (C-6 del centinela de la Fase 6);
  * - ancho del contenido de 1100 px como Gustavo (`--max-width`): `px-6` en la sección y `max-w-[68.75rem]`
  *   dentro, la misma columna que la navbar y el footer (24 px en móvil, 170 px a 1440 px).
  * Sin `content-visibility: auto` (regla 8 de 05): sacaría del árbol de accesibilidad los `h2` de las secciones
@@ -36,13 +39,13 @@ export function Section({ section, surface, align = 'start', intro, children }: 
     <section
       id={section.id}
       aria-labelledby={titleId}
-      className={`scroll-mt-18 px-6 py-20 md:py-24 ${SURFACES[surface]}`}
+      className={`px-6 py-20 md:py-24 ${SURFACES[surface]}`}
     >
       <div className="mx-auto max-w-[68.75rem]">
         <div className={centered ? 'text-center' : undefined}>
           <h2
             id={titleId}
-            className={`font-display text-3xl font-extrabold tracking-wide uppercase md:text-4xl ${
+            className={`font-display text-3xl font-extrabold tracking-wide wrap-break-word uppercase md:text-4xl ${
               dark ? 'text-white' : 'text-ggr-900'
             }`}
           >

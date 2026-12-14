@@ -15,7 +15,10 @@ Orden fijo de la página (una sola página, navegación por anclas):
 | — | WhatsApp flotante | `layout/WhatsAppButton` | — | `gold` con glifo `ggr-950` (ver 01) |
 
 Las anclas `#quien-soy`, `#propuestas`, `#como-votar` y `#noticias` son las mismas que en el sitio de Gustavo y **no se renombran**.
-Cada sección usa `scroll-margin-top` igual a la altura de la navbar.
+`html` usa `scroll-padding-top` igual a la altura de la navbar (`--spacing(18)`, como su `h-18`; las dos en rem, así que crecen
+juntas con el texto ampliado): vale para las anclas **y** para el foco que el navegador desplaza a la vista, que así nunca queda
+debajo de la navbar fija (WCAG 2.4.11). Las secciones no llevan `scroll-margin-top`, que sumaría el desfase dos veces
+(C-6 del centinela de la Fase 6).
 
 ## Equivalencias con el sitio de Gustavo (referencia absoluta)
 
@@ -23,7 +26,7 @@ Cada sección usa `scroll-margin-top` igual a la altura de la navbar.
 |---|---|
 | Navbar fija, logo que sube al inicio, menú móvil en overlay a pantalla completa, efecto "burst" al hacer clic (`index.html:488-524`) | Igual. Burst → **ClickSpark** `gold`. Menú móvil: overlay con blur, botón ✕, bloqueo del scroll, se cierra al navegar o con `Esc` |
 | CTA de la navbar "Únete a nosotros" (voluntarios) con pulso infinito (`styles.css:300-333`) | CTA de la navbar "Escríbenos" → WhatsApp. **Sin pulso.** Como depende del número, en producción no aparece mientras sea `null` (I-14) |
-| Hero con video de fondo + eslogan en imagen | Hero claro con **Aurora** + logo como `h1` + "Gobernación de Nariño 2027" (**SplitText**) + CTA principal "Conoce mis propuestas" → `#propuestas` (**ShinyText**), que siempre está disponible. Preparado para un video de fondo opcional (`content`) |
+| Hero con video de fondo + eslogan en imagen | Hero claro con **Aurora** + logo como `h1` + "Gobernación de Nariño 2027" (**SplitText**) + CTA principal "Conoce mis propuestas" → `#propuestas` (**ShinyText**), que siempre está disponible. **Sin video de fondo en la v1** (cómo añadirlo: 02, «Cómo cargar contenido real») |
 | Quién soy: título en imagen, carrusel con autoavance de 7 s, flechas, puntos, teclado, resumen en caja | Igual. Carrusel propio con scroll-snap **y botón de pausa/reproducción** (WCAG 2.2.2). Resumen con **AnimatedContent** |
 | Propuestas: una imagen | Rejilla de 6 ejes (icono, título y texto) con **SpotlightCard** y entrada escalonada (**AnimatedContent**) |
 | ¿Cómo votar?: tarjetón + video dentro de un marco de teléfono, cargado en diferido | Igual, con marcadores de tarjetón y video |
@@ -40,6 +43,14 @@ Cada sección usa `scroll-margin-top` igual a la altura de la navbar.
 - Móvil (≤ 900 px): botón hamburguesa (`aria-expanded`, `aria-controls`) → overlay a pantalla completa con los enlaces centrados.
 - Al hacer scroll más de 24 px, la navbar gana sombra y opacidad. Es una transición de microinteracción (ver la regla 1 de 04).
 - El logo de la navbar está en el primer pantallazo: **sin** `loading="lazy"`.
+- **Texto ampliado** (WCAG 1.4.4 y 1.4.10; C-2 del centinela de la Fase 6): con el texto al 200 % a 320–375 px no hay
+  desplazamiento horizontal y la hamburguesa queda dentro de la pantalla. El monograma no es texto: su tamaño va en px
+  (159 × 48) y encoge con su proporción si no cabe; la hamburguesa no encoge. Lo mismo en el resto de la página: el CTA del hero
+  no pasa del ancho disponible y parte su texto, y la rejilla de Propuestas usa `grid-cols-1` (`minmax(0, 1fr)`) con títulos que
+  se parten (`wrap-break-word`); el footer también es de una columna `grid-cols-1` y su marca se parte (`wrap-anywhere`,
+  que solo actúa cuando una palabra no cabe: a tamaño normal no cambia nada).
+- **Sin JS**, la hamburguesa no se muestra (`data-requires-js`, C-3): el overlay solo existe con React y no haría nada. La
+  navegación sigue al alcance en el **footer**, que repite los mismos enlaces (y el contenido entero sigue visible).
 
 ### Carrusel "Quién soy"
 - Imágenes 16:9 (marcadores hasta tener fotos).
@@ -50,6 +61,11 @@ Cada sección usa `scroll-margin-top` igual a la altura de la navbar.
   repetir un aviso cada 7 s (APG «Carousel»).
   Con reduced-motion no avanza solo.
 - Flechas ‹ ›, puntos (`aria-current`), `←`/`→` con el carrusel enfocado. Sin JS no se muestran (ni el botón de pausa).
+- Un cambio pedido (flechas, puntos, `←`/`→` o autoavance) fija su diapositiva **al empezar**: mientras dura el scroll suave, el
+  índice no se recalcula con la posición del riel, ni aunque el desplazamiento se pare un momento o llegue un `scrollend` antes
+  de tiempo. Termina al llegar a su posición, si el usuario lo interrumpe (puntero o rueda: desde ahí el índice vuelve a seguir
+  al riel) o tras 1 s quieto sin llegar (`SCROLL_STALL_MS`, respaldo también sin `scrollend`). Así nunca vuelve atrás ni anuncia
+  la diapositiva equivocada (C-1 del centinela de la Fase 6). Igual en la Sala de prensa.
 - `aria-roledescription="carrusel"` en el contenedor y `aria-roledescription="diapositiva"` en cada slide, con su etiqueta "N de M".
 
 ### Propuestas

@@ -1,1 +1,149 @@
-# guillermogarcia
+# Guillermo García Realpe · Gobernación de Nariño 2027
+
+Sitio de campaña de una sola página para la candidatura de **Guillermo García Realpe** a la **Gobernación de Nariño 2027**
+(lema: *«Nariño se respeta»*). Tiene la misma estructura y el mismo comportamiento que el sitio de referencia de Gustavo García,
+con la estética propia de la campaña. Se prerenderiza en el build, así que todo el contenido se ve también sin JavaScript, y se
+publica en GitHub Pages.
+
+La v1 usa **Lorem ipsum** y marcadores: los datos reales (dominio, WhatsApp, redes, textos, fotos y videos) se cargan en la
+configuración cuando lleguen (ver [Personalización rápida](#personalización-rápida)).
+
+## Características principales
+
+- **Navbar fija** con el monograma «GGR», enlaces a las secciones, CTA «Escríbenos» (WhatsApp) y menú móvil accesible
+  (overlay con foco atrapado, `Esc` y bloqueo del scroll). Chispas doradas (ClickSpark) al hacer clic.
+- **Hero** claro con el logo como `<h1>` (el elemento LCP, nunca oculto), fondo Aurora en WebGL (solo si el equipo lo permite;
+  si no, un degradado estático), subtítulo animado (SplitText) y CTA «Conoce mis propuestas».
+- **Quién soy**: carrusel con autoavance de 7 s, botón de pausa, flechas, puntos y teclado, y el resumen.
+- **Propuestas**: 6 ejes en tarjetas con haz de luz (SpotlightCard) y entrada escalonada.
+- **¿Cómo votar?**: tarjetón y video dentro de un marco de teléfono, cargado en diferido.
+- **Sala de prensa**: carrusel de 1, 2 o 3 notas por vista. YouTube con fachada de clic (sin cookies hasta reproducir);
+  Facebook como imagen propia y enlace a la publicación.
+- **Footer** con navegación y redes, y **botón flotante de WhatsApp**.
+- **SEO** completo generado desde la configuración: meta, Open Graph, X, JSON-LD, `sitemap.xml`, `robots.txt`, `CNAME` y una
+  página `404.html` propia.
+- **Accesibilidad**: HTML semántico, «Saltar al contenido», foco visible con la paleta, `prefers-reduced-motion` respetado
+  en todo y texto ampliable al 200 % sin desplazamiento horizontal.
+- **Rendimiento**: JS inicial ≈ 93 KB gzip; GSAP (animaciones) y Aurora se descargan en diferido y solo cuando hacen falta;
+  presupuestos de peso y metas de Lighthouse comprobados en cada `pnpm check` y en el CI.
+
+## Stack
+
+| Pieza | Elección |
+|---|---|
+| Build | Vite, con prerender propio (SSG) |
+| UI | React 19 + TypeScript estricto |
+| Estilos | Tailwind CSS v4, con los colores de la marca como únicos tokens (`src/index.css`) |
+| Animación | Componentes de [React Bits](https://reactbits.dev) (Aurora, SplitText, AnimatedContent, ShinyText, SpotlightCard, ClickSpark) y GSAP |
+| Fuentes | Montserrat y Manrope, alojadas en el propio sitio (`@fontsource-variable`) |
+| Calidad | ESLint (con `jsx-a11y`), Prettier, Vitest + Testing Library, Lighthouse CI |
+
+## Requisitos
+
+- **Node 26** (la versión de `.nvmrc`; `engines` admite `^22.22.2 || ^24.15.0 || >=26`).
+- **pnpm 12** (la versión de `packageManager` en `package.json`). Con Corepack: `corepack enable`.
+- **Solo pnpm.** No se usa `npm` ni `npx` (se usan `pnpm`, `pnpm exec` y `pnpm dlx`), y solo existe `pnpm-lock.yaml`.
+
+## Comandos
+
+```sh
+pnpm install      # dependencias (en el CI: pnpm install --frozen-lockfile)
+pnpm dev          # servidor de desarrollo; los datos pendientes (null) se ven como «Pendiente»
+pnpm build        # cliente + SSR + prerender + robots.txt, sitemap.xml, 404.html y CNAME en dist/
+pnpm preview      # sirve dist/
+pnpm check        # lint + typecheck + test + build + size: obligatorio antes de cada commit
+pnpm lhci         # Lighthouse CI sobre dist/ con las metas de la wiki
+pnpm images       # regenera los derivados del logo, los favicons y la imagen OG
+pnpm format       # Prettier
+```
+
+Por separado: `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm size` (presupuestos de peso y comprobaciones del HTML final).
+
+`pnpm lhci` necesita un navegador Chromium. En local, si no hay Chrome instalado, se indica con `CHROME_PATH` (por ejemplo, la
+ruta de Brave o de Edge). La configuración del repo (`lighthouserc.json`) mide sin GPU y con movimiento, igual que el CI.
+
+## Estructura del proyecto
+
+```
+src/
+  config/site.ts       # datos de campaña: nombre, dominio, WhatsApp, redes, SEO
+  content/*.ts         # textos e imágenes de cada sección; ui.ts: etiquetas de la interfaz
+  components/
+    layout/            # Navbar, Footer, WhatsAppButton, SkipLink
+    sections/          # Hero, QuienSoy, Propuestas, ComoVotar, SalaPrensa
+    ui/                # piezas propias (Carousel, LazyVideo, EmbedFacade…)
+    reactbits/         # componentes de React Bits (solo con adaptaciones registradas)
+  hooks/ lib/          # utilidades (paleta, SEO, JSON-LD, URL del sitio…)
+  __tests__/           # pruebas
+scripts/               # optimize-images, prerender, postbuild, check-size…
+assets-src/brand/      # original del logo (no se edita ni se publica)
+public/img/            # imágenes publicadas
+docs/wiki/             # la wiki: Fuente de la verdad
+docs/reportes/         # reportes del centinela y del verificador
+.claude/agents/        # agentes programador, centinela y verificador
+```
+
+## Personalización rápida
+
+Todo el contenido vive en `src/config/site.ts` y `src/content/`; ningún componente tiene textos escritos a mano. Lo que siga en
+`null` **no se publica** en producción (en `pnpm dev` se ve como «Pendiente»). Guía completa: [02-arquitectura, «Cómo cargar
+contenido real»](docs/wiki/02-arquitectura.md#cómo-cargar-contenido-real).
+
+- **Datos de campaña** (`src/config/site.ts`):
+  - `whatsapp.number`: número internacional **con el indicativo de país** (Colombia: `57` + 10 dígitos, por ejemplo
+    `"573001234567"`; se admiten espacios y `+`). Un celular colombiano sin el `57` hace fallar el build a propósito, porque
+    wa.me lo enviaría a otro país. `whatsapp.message`: el mensaje con que se abre la conversación.
+  - `social.*`: la URL completa de cada perfil (Facebook, Instagram, X, TikTok, YouTube, Linktree).
+  - `domain`: el dominio propio, sin protocolo ni barra (`"ejemplo.co"`). Ver [Despliegue](#despliegue).
+  - `portrait`: la foto del candidato para los datos estructurados (JSON-LD).
+- **Textos** (`src/content/<sección>.ts`): uno por sección. Las etiquetas de la interfaz («Pausar», «Leer la nota»…), en
+  `src/content/ui.ts`.
+- **Notas de prensa** (`src/content/prensa.ts`): YouTube (id del video), Facebook (URL de la publicación + imagen propia) o nota
+  (URL `https://` + imagen), cada una con fecha, título y resumen.
+- **Video de «¿Cómo votar?»** (`src/content/comoVotar.ts`): MP4 (H.264) en `public/video/`, póster WebP, medidas reales y
+  subtítulos WebVTT en español (obligatorios).
+- **Fotos de contenido**: WebP o AVIF (≤ 200 KB) en `public/img/<sección>/`, con su `width`, `height` y `alt` reales en el
+  archivo de contenido.
+- **Logo, favicons e imagen para redes**: solo con `pnpm images` (`scripts/optimize-images.mjs`), que los genera en
+  `public/img/brand/` a partir del original de `assets-src/brand/` (que no se edita) y falla si alguno pasa de su presupuesto.
+- **Colores**: solo los de la paleta (`src/index.css` y `src/lib/palette.ts`). No se añaden otros.
+
+Después de cargar contenido real: `pnpm check`, `pnpm lhci` y una revisión a mano (teclado, móvil, sin JS); ver
+[06-invariantes](docs/wiki/06-invariantes.md).
+
+## Despliegue
+
+Se publica en **GitHub Pages** con GitHub Actions:
+
+1. En el repositorio: **Settings → Pages → Source: GitHub Actions** (una sola vez).
+2. Cada push a `main` (o una ejecución manual) lanza `.github/workflows/deploy.yml`: `pnpm install --frozen-lockfile`,
+   `pnpm check` y la publicación de `dist/`.
+3. `.github/workflows/ci.yml` (el centinela automático) se ejecuta en cada push y PR, y cada semana: calidad, presupuestos,
+   `pnpm audit` y Lighthouse.
+
+El build usa rutas relativas (`base: './'`): el mismo `dist/` funciona en la URL de GitHub Pages del repositorio
+(`site.fallbackUrl`, bajo el subdirectorio del repo) y en un dominio propio.
+
+**Dominio propio:** pon el dominio en `site.domain`. El build genera `CNAME` y todas las URL absolutas (canonical, Open Graph,
+sitemap, JSON-LD, `404.html`) pasan a usarlo. Configura en el proveedor del dominio los registros DNS que indica GitHub Pages y,
+en *Settings → Pages*, comprueba el dominio y activa *Enforce HTTPS*.
+
+## Flujo de trabajo y documentación
+
+- La **wiki** es la Fuente de la verdad: [docs/wiki/00-indice.md](docs/wiki/00-indice.md). Si el código y la wiki no coinciden,
+  gana la wiki. Los invariantes de [06-invariantes](docs/wiki/06-invariantes.md) no se rompen nunca.
+- Tres agentes (definidos en `.claude/agents/`) mantienen el proyecto: el **programador** implementa, el **centinela** busca
+  fallos y propone parches y el **verificador** decide (APROBADO, CAMBIOS REQUERIDOS o RECHAZADO). Ningún cambio se confirma sin
+  APROBADO. Ciclo y formato de los reportes: [07-flujo-agentes](docs/wiki/07-flujo-agentes.md).
+- Los cambios de la wiki se anotan en [registro-de-cambios.md](docs/wiki/registro-de-cambios.md).
+
+## Licencias de terceros
+
+- **React** y **React DOM**: MIT.
+- **GSAP** y **@gsap/react**: licencia estándar de GSAP (gratuita, **propietaria**, de Webflow): <https://gsap.com/standard-license>.
+  El build conserva sus avisos en cada archivo que contiene su código (lo comprueba `pnpm size`).
+- **Montserrat** y **Manrope** (`@fontsource-variable`): SIL Open Font License 1.1 (OFL).
+- **Componentes de React Bits** (`src/components/reactbits/`): copiados de su registro, con las adaptaciones anotadas en
+  [04-animaciones](docs/wiki/04-animaciones.md).
+
+La licencia del propio repositorio todavía no está definida.

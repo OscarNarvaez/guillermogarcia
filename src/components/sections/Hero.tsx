@@ -22,7 +22,9 @@ export const HERO_LOGO_SIZES = '(min-width: 688px) 640px, calc(100vw - 48px)'
  * - El logo es el LCP: nunca empieza oculto ni animado (regla 6 de 04).
  * - Alto completo en escritorio; en móvil, algo menos, para que asome la sección siguiente.
  * - El indicador de scroll es estático (sin rebote, regla 3 de 04).
- * - `hero.video` (src/content/hero.ts) está preparado para un video de fondo futuro; con `null` no hay nada.
+ * - El CTA no pasa del ancho disponible (`max-w-full`): con el texto al 200 % en 320–375 px, su texto se parte
+ *   (`wrap-anywhere`, solo si una palabra no cabe) y la flecha baja de línea antes que desbordar (C-2 del centinela de la Fase 6).
+ * - Sin video de fondo en la v1 (como añadirlo: 02-arquitectura, «Cómo cargar contenido real»).
  */
 export function Hero() {
   const reducedMotion = usePrefersReducedMotion()
@@ -42,7 +44,7 @@ export function Hero() {
         />
         <a
           href={hero.cta.href}
-          className="mt-8 inline-flex items-center gap-3 rounded-full bg-ggr-900 px-7 py-4 font-display text-sm font-extrabold tracking-wider uppercase shadow-[0_14px_30px_-12px_color-mix(in_oklab,var(--color-ggr-950)_70%,transparent)] transition-ui duration-200 ease-out hover:bg-ggr-950 md:mt-10 md:text-base"
+          className="mt-8 inline-flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-full bg-ggr-900 px-5 py-4 text-center font-display text-sm font-extrabold tracking-wider uppercase shadow-[0_14px_30px_-12px_color-mix(in_oklab,var(--color-ggr-950)_70%,transparent)] transition-ui duration-200 ease-out hover:bg-ggr-950 sm:px-7 md:mt-10 md:text-base"
         >
           <ShinyText
             text={hero.cta.label}
@@ -51,8 +53,9 @@ export function Hero() {
             speed={CTA_SHINE.speed}
             delay={CTA_SHINE.delay}
             disabled={reducedMotion}
+            className="min-w-0 wrap-anywhere"
           />
-          <ArrowRightIcon className="size-5 text-gold" />
+          <ArrowRightIcon className="size-5 shrink-0 text-gold" />
         </a>
       </div>
       <a

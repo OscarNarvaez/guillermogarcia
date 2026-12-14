@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { whenIdle } from '@/hooks/idle'
 import { REDUCED_MOTION_QUERY, usePrefersReducedMotion } from '@/hooks/useMediaQuery'
 import { shouldMountAurora, type AuroraEnvironment } from '@/lib/aurora'
-
-type NavigatorWithConnection = Navigator & { connection?: { saveData?: boolean } }
+import { prefersSaveData } from '@/lib/save-data'
 
 /**
  * El navegador implementa WebGL2. No se crea un contexto de prueba: el primer contexto WebGL de la página
@@ -17,11 +16,10 @@ export function supportsWebGL2(): boolean {
 
 /** Lee el entorno del navegador (solo dentro de efectos o callbacks). */
 export function readAuroraEnvironment(): AuroraEnvironment {
-  const nav = navigator as NavigatorWithConnection
-  const cores = nav.hardwareConcurrency
+  const cores = navigator.hardwareConcurrency
   return {
     reducedMotion: window.matchMedia(REDUCED_MOTION_QUERY).matches,
-    saveData: nav.connection?.saveData === true,
+    saveData: prefersSaveData(),
     hardwareConcurrency: typeof cores === 'number' && cores > 0 ? cores : undefined,
     webgl2: supportsWebGL2,
   }

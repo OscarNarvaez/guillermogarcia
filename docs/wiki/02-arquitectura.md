@@ -29,10 +29,10 @@ src/
     sections/          # Hero, QuienSoy, Propuestas, ComoVotar, SalaPrensa
     ui/                # piezas propias reutilizables (Carousel, LazyVideo, EmbedFacade…)
     reactbits/         # componentes de React Bits incluidos en el repo (ver 04)
-  hooks/               # useInView, usePrefersReducedMotion, useCanUseWebGL…
-  lib/                 # utilidades puras (sin efectos): palette.ts, pending.ts, siteUrl…
+  hooks/               # useMediaQuery (usePrefersReducedMotion), useInView, useAuroraMount, useMotion, idle…
+  lib/                 # utilidades (sin efectos al importarse): palette.ts, pending.ts, site-url.ts, save-data.ts, seo.ts, structured-data.ts…
   __tests__/           # pruebas
-scripts/               # optimize-images, prerender, postbuild, check-size
+scripts/               # optimize-images, prerender, postbuild, build-date, check-size (+ json-ld, js-only-controls, vite-entries)
 assets-src/brand/      # originales de marca (no se publican; no se editan)
 public/                # estáticos publicados tal cual (img derivadas, favicons)
 docs/wiki/             # esta wiki
@@ -69,6 +69,11 @@ Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, redes
 4. Videos → `public/video/` en MP4 (H.264), con póster en WebP y subtítulos WebVTT en español (obligatorios, WCAG 1.2.2).
 5. Dominio → `site.ts` (`domain`). El build genera `CNAME`, `robots.txt` y `sitemap.xml` automáticamente.
 6. Foto del candidato para el JSON-LD (`Person.image`) → `site.ts` (`portrait`). Mientras sea `null`, el JSON-LD no lleva foto (nunca el logo).
+7. **Video de fondo del hero** (Gustavo tenía uno): la v1 **no** lo tiene ni lo prepara (no hay campo en `content/hero.ts`, para no
+   dejar código muerto; C-10 del centinela de la Fase 6). Añadirlo es una tarea propia, que pasa por el verificador: un campo
+   `video` en `content/hero.ts` (MP4 H.264 en `public/video/`, póster WebP, medidas reales y subtítulos si tiene voz), detrás del
+   logo y del velo `cream` (01: el logo siempre sobre claro), con `ui/LazyVideo` (sin póster ni fuente en el HTML; 05, regla 4),
+   **nunca** como LCP ni con `autoplay` si hay `saveData` o reduced-motion, y comprobando de nuevo `pnpm size` y `pnpm lhci`.
 
 ### SEO y datos estructurados
 
@@ -100,7 +105,12 @@ Equivalen a los de Gustavo (`index.html:5-193`: meta en 5-57 y JSON-LD en 58-193
 2. Build SSR de `src/entry-server.tsx` en `dist-ssr/`.
 3. `scripts/prerender.mjs` renderiza `<App/>` a HTML, lo inserta en `dist/index.html` y añade al `<head>` las etiquetas de SEO
    (`src/lib/seo.ts`) y el JSON-LD (`src/lib/structured-data.ts`), como texto y fuera de React (I-6).
-4. `scripts/postbuild.mjs` escribe siempre `robots.txt` y `sitemap.xml` (con `siteUrl()`), y `CNAME` **solo** si `site.domain` tiene valor.
+4. `scripts/postbuild.mjs` escribe siempre `robots.txt`, `sitemap.xml` y `404.html` (con `siteUrl()`), y `CNAME` **solo** si `site.domain` tiene valor.
+   `404.html` (`build404Html()` de `src/lib/seo.ts`; C-11 del centinela de la Fase 6) es la página que GitHub Pages sirve, con
+   estado 404, en cualquier ruta que no existe y a cualquier profundidad. Por eso es **autónoma**: no carga ningún archivo
+   (estilos en línea con la paleta, fuentes del sistema, sin imágenes ni JS) y su único enlace, «Volver al inicio», es la URL
+   absoluta de `siteUrl()`, que funciona bajo `/guillermogarcia/` y con el dominio propio. Copiar `index.html` como `404.html` (el
+   truco de las SPA) rompería los recursos en rutas anidadas, porque `base` es `./`. Lleva `lang="es"` y `noindex`; textos en `ui.ts`.
    El `lastmod` del sitemap y el `dateModified` del JSON-LD son la misma fecha (`scripts/build-date.mjs`): la del **último
    commit** (`git log -1 --format=%cs`) o, si existe, `SOURCE_DATE_EPOCH`; solo sin git, la de hoy (UTC). No es la del día del
    build: cada rebuild del mismo commit da el mismo `dist/` (build reproducible) y un redespliegue sin cambios no adelanta
@@ -124,7 +134,7 @@ Los estados iniciales ocultos de las animaciones se expresan con el atributo `da
 bajo `.js [data-anim-pending] { visibility: hidden; }`. Sin JS, todo el contenido prerenderizado es visible.
 
 El segundo y último estado oculto permitido es el de los **controles que solo funcionan con JS** (flechas, pausa y puntos de los
-carruseles, botones «Reproducir»): llevan el atributo `data-requires-js` y el CSS los oculta con
+carruseles, botones «Reproducir» y la hamburguesa del menú móvil, cuya alternativa sin JS es la navegación del footer): llevan el atributo `data-requires-js` y el CSS los oculta con
 `html:not(.js) [data-requires-js] { display: none; }`, es decir, sin JS o cuando la red de seguridad quita `js`. Nunca marca
 contenido: dentro no puede haber texto visible ni etiquetas como `<h3>`, `<p>`, `<img>` o `<a>` (lo comprueba **D-7**). Sin esos
 controles, los rieles de los carruseles muestran su barra de desplazamiento (`html:not(.js) [data-carousel-track]`).
@@ -135,6 +145,9 @@ el atributo `data-hydrated`. `entry-client.tsx` pone ese atributo al empezar a h
 
 **CSP futura:** si se añade una Content-Security-Policy, el script en línea se admitirá por **hash** (`sha256-…`), calculado en el build
 (`scripts/prerender.mjs`), porque cualquier cambio de espacios o comentarios lo invalida. Nunca con `unsafe-inline`.
+GitHub Pages no permite cabeceras HTTP propias: la CSP solo podría ir en `<meta http-equiv="Content-Security-Policy">`, donde
+`frame-ancestors` (impedir que otro sitio encuadre este), `report-uri` y `sandbox` **no funcionan**. Para esas directivas haría
+falta un CDN o proxy delante que añada cabeceras.
 
 Dominios de terceros que tendría que admitir (Fase 4; todo lo demás, `'self'`):
 
@@ -172,6 +185,6 @@ debe conservar el suyo (`gsap.com/standard-license`). La licencia de GSAP es **p
 | `typecheck` | `tsc` sin emitir archivos |
 | `test` | Vitest (una sola ejecución) |
 | `images` | Regenera los derivados de imagen desde `assets-src/` |
-| `size` | Comprobaciones sobre `dist/`: presupuestos de [05-rendimiento.md](05-rendimiento.md) (D-5), HTML sin contenido oculto ni iframes (D-7) y estructura del prerender (D-8) |
+| `size` | Comprobaciones sobre `dist/`: presupuestos de [05-rendimiento.md](05-rendimiento.md) (D-5), HTML sin contenido oculto ni iframes (D-7), estructura del prerender (D-8) y `404.html` autónoma (D-7 y D-8) |
 | `lhci` | Lighthouse CI sobre `dist/` con las aserciones de la wiki |
 | `check` | `lint` + `typecheck` + `test` + `build` + `size` (puerta mínima de calidad) |

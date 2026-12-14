@@ -3,6 +3,8 @@ import { comoVotar as comoVotarContent } from '@/content/comoVotar'
 import type { MediaImage } from '@/content/media'
 import { prensa as prensaContent } from '@/content/prensa'
 import { quienSoy, type CarouselSlide } from '@/content/quienSoy'
+import { ui } from '@/content/ui'
+import { palette } from '@/lib/palette'
 import { absoluteUrl, customDomain, siteUrl } from '@/lib/site-url'
 import {
   buildStructuredData,
@@ -182,4 +184,50 @@ export function buildSitemapXml(
 export function buildCname(config: SiteConfig = site): string | null {
   const domain = customDomain(config)
   return domain === null ? null : `${domain}\n`
+}
+
+/**
+ * dist/404.html (C-11 del centinela de la Fase 6): la página que GitHub Pages sirve, con estado 404, para
+ * cualquier ruta que no existe, en cualquier profundidad (`/guillermogarcia/a/b/c`). Por eso es **autónoma**:
+ * no carga ningún archivo (ni CSS, ni fuentes, ni imágenes, ni JS; estilos en línea con la paleta de
+ * palette.ts y fuentes del sistema) y su único enlace, «Volver al inicio», es la URL absoluta `siteUrl()`,
+ * que funciona bajo `/guillermogarcia/` y con el dominio propio. Una ruta relativa (o copiar index.html, el
+ * truco de las SPA) se rompería en las rutas anidadas, porque `base` es `./`. `noindex`: no se indexa.
+ */
+export function build404Html(config: SiteConfig = site): string {
+  const home = escapeHtml(siteUrl(config))
+  const c = palette
+  const title = `${ui.notFoundTitle} · ${config.name}`
+  return `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml(title)}</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="${c['ggr-900']}" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <style>
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 1.5rem; box-sizing: border-box; background: ${c.cream}; color: ${c['ggr-950']}; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; }
+      main { width: 100%; min-width: 0; max-width: 34rem; text-align: center; overflow-wrap: break-word; }
+      .brand { margin: 0; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.875rem; color: ${c['ggr-900']}; }
+      .brand::after { content: ''; display: block; width: 3rem; height: 0.25rem; margin: 0.75rem auto 0; border-radius: 9999px; background: ${c.gold}; }
+      h1 { margin: 1.5rem 0 0.75rem; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.15; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: ${c['ggr-900']}; overflow-wrap: break-word; }
+      p { margin: 0; }
+      a { display: inline-block; margin-top: 2rem; padding: 0.875rem 1.75rem; border-radius: 9999px; background: ${c['ggr-900']}; color: ${c.white}; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; }
+      a:hover { background: ${c['ggr-950']}; }
+      a:focus-visible { outline: 2px solid ${c['ggr-900']}; outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="brand">${escapeHtml(config.name)}</p>
+      <h1>${escapeHtml(ui.notFoundTitle)}</h1>
+      <p>${escapeHtml(ui.notFoundText)}</p>
+      <a href="${home}">${escapeHtml(ui.notFoundBack)}</a>
+    </main>
+  </body>
+</html>
+`
 }

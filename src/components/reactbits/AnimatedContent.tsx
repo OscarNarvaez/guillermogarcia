@@ -2,11 +2,15 @@
 
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
 import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 // ADAPTACIÓN GGR: ScrollTrigger ya no se registra al importar el módulo. Al registrarse arranca un bucle
 // requestAnimationFrame perpetuo (`_rafBugFix`) aunque no haya ningún disparador; ahora solo se registra si se
 // usa `scrub` o `once={false}`. Las entradas `once` (las del sitio) usan un IntersectionObserver.
+
+// ADAPTACIÓN GGR: ScrollTrigger tampoco se importa de forma estática: solo `scrub` u `once={false}` lo piden,
+// con `import()`. Así no viaja en el fragmento diferido de GSAP, que el sitio descarga y evalúa aunque nunca lo
+// use (≈ 18 KB gzip con Observer; C-5 del centinela de la Fase 6). Si no llega, la entrada se muestra terminada.
+const loadScrollTrigger = () => import('gsap/ScrollTrigger').then(module => module.ScrollTrigger);
 
 export type AnimatedContentWipe = 'none' | 'up' | 'down' | 'left' | 'right' | 'center';
 export type AnimatedContentStaggerFrom = 'start' | 'end' | 'center' | 'edges' | 'random';
@@ -100,6 +104,7 @@ const AnimatedContent = ({
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
     let observer: IntersectionObserver | null = null;
+    let cancelled = false;
     const ctx = gsap.context(() => {
       const targets: Element[] = stagger > 0 && el.children.length ? Array.from(el.children) : [el];
       const horizontal = direction === 'horizontal';
@@ -206,37 +211,50 @@ const AnimatedContent = ({
         return;
       }
 
-      gsap.registerPlugin(ScrollTrigger);
-      const start = `top ${(1 - threshold) * 100}%`;
+      // ADAPTACIÓN GGR: ScrollTrigger llega con `import()` (ver arriba); se crea dentro del mismo contexto
+      // (`ctx.add`), así que `ctx.revert()` lo sigue deshaciendo. Si el fragmento no carga, estado final.
+      loadScrollTrigger().then(
+        ScrollTrigger => {
+          if (cancelled) return;
+          ctx.add(() => {
+            gsap.registerPlugin(ScrollTrigger);
+            const start = `top ${(1 - threshold) * 100}%`;
 
-      if (scrub) {
-        ScrollTrigger.create({
-          trigger: el,
-          scroller,
-          start,
-          end: `top ${Math.max((1 - threshold) * 100 - 45, 5)}%`,
-          scrub: scrub === true ? true : Math.max(Number(scrub) || 0, 0.01),
-          animation: tl
-        });
-        return;
-      }
-
-      ScrollTrigger.create({
-        trigger: el,
-        scroller,
-        start,
-        once,
-        onEnter: () => tl.play(),
-        onLeaveBack: once
-          ? undefined
-          : () => {
-              if (mask) gsap.set(targets, { maskImage: mask, webkitMaskImage: mask });
-              tl.reverse();
+            if (scrub) {
+              ScrollTrigger.create({
+                trigger: el,
+                scroller,
+                start,
+                end: `top ${Math.max((1 - threshold) * 100 - 45, 5)}%`,
+                scrub: scrub === true ? true : Math.max(Number(scrub) || 0, 0.01),
+                animation: tl
+              });
+              return;
             }
-      });
+
+            ScrollTrigger.create({
+              trigger: el,
+              scroller,
+              start,
+              once,
+              onEnter: () => tl.play(),
+              onLeaveBack: once
+                ? undefined
+                : () => {
+                    if (mask) gsap.set(targets, { maskImage: mask, webkitMaskImage: mask });
+                    tl.reverse();
+                  }
+            });
+          });
+        },
+        () => {
+          if (!cancelled) tl.progress(1);
+        }
+      );
     }, el);
 
     return () => {
+      cancelled = true;
       observer?.disconnect();
       ctx.revert();
     };

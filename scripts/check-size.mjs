@@ -10,6 +10,9 @@
 //   (`@license`, `@preserve` o `/*!`) en los .js de dist/assets/; si no hay ninguno, falla. Además, cada
 //   chunk que contiene código de GSAP (lo delata la propiedad interna `_gsap`, que sobrevive a la
 //   minificación) debe conservar el aviso de su licencia (`gsap.com/standard-license`, P-4 de la Fase 2).
+// - ScrollTrigger fuera del fragmento de GSAP (C-5 del centinela de la Fase 6): el fragmento
+//   `motion-components-*.js` no contiene ScrollTrigger (su aviso `ScrollTrigger 3.`) ni Observer; SplitText y
+//   AnimatedContent solo lo piden con `import()` cuando lo usan, y el sitio no lo usa.
 // - Logo del hero: tamaño en disco de logo-<ancho>.{avif,webp} (formatos ya comprimidos: no se sirven
 //   con gzip). 480 ≤ 40 KB, 720 ≤ 50 KB, 960 y 1440 ≤ 80 KB. Un logo-<ancho> sin presupuesto es un error.
 // - Monograma "GGR" de la navbar: monogram-<ancho>.{avif,webp} ≤ 12 KB cada variante; deben existir los
@@ -39,6 +42,11 @@
 // por la URL canónica + `#` + un fragmento de minúsculas, dígitos y guiones, referencias `@id` existentes, URL
 // absolutas, sin `null` y `WebPage.dateModified` (scripts/json-ld.mjs); y ese `dateModified` es el mismo que el
 // `lastmod` de dist/sitemap.xml (02, «Build y prerender»).
+//
+// D-7 y D-8 · dist/404.html (C-11 del centinela de la Fase 6): existe; es autónoma (sin `<script>`, `<link>`,
+// `<img>`, `<iframe>` ni ninguna otra URL que la del enlace al inicio, que es absoluta e igual a la URL
+// canónica de dist/index.html: funciona en cualquier ruta, bajo `/guillermogarcia/` y con el dominio propio);
+// `lang="es"`, `noindex` y exactamente un `<h1>`; y nada oculto (las mismas reglas de D-7 que index.html).
 
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
@@ -287,6 +295,23 @@ async function checkLicenses(files) {
     gsapChunks.push(path.basename(file))
     if (!code.includes(GSAP_NOTICE)) withoutNotice.push(path.basename(file))
   }
+  // C-5 (Fase 6): ScrollTrigger (y Observer, que arrastra) no viajan en el fragmento diferido de GSAP.
+  const motion = scripts.filter((file) => /(^|\/)motion-components-[^/]*\.js$/.test(file))
+  /** @type {string[]} */
+  const withScrollTrigger = []
+  for (const file of motion) {
+    const code = await readFile(path.join(DIST, file), 'utf8')
+    if (/\bScrollTrigger 3\.|\bObserver 3\./.test(code)) withScrollTrigger.push(path.basename(file))
+  }
+  rows.push({
+    label: `ScrollTrigger fuera del fragmento de GSAP (${motion.map((file) => path.basename(file)).join(', ') || 'sin fragmento'})`,
+    value: motion.length
+      ? `${motion.length - withScrollTrigger.length}/${motion.length} sin él`
+      : 'n.a.',
+    limit: 'todos',
+    ok: motion.length > 0 && withScrollTrigger.length === 0,
+  })
+
   rows.push({
     label: `Aviso de GSAP en sus chunks (${gsapChunks.join(', ') || 'ninguno'})`,
     value: gsapChunks.length
@@ -521,6 +546,62 @@ function checkStructure(html, sitemapXml) {
   })
 }
 
+/**
+ * D-7 y D-8: dist/404.html autónoma (C-11 de la Fase 6). Ver la cabecera.
+ * @param {string | null} page Contenido de dist/404.html (`null` si no existe).
+ * @param {string} html Contenido de dist/index.html (de él sale la URL canónica).
+ */
+function checkNotFoundPage(page, html) {
+  /** @type {Check[]} */
+  const checks = []
+  if (page === null) {
+    checks.push({ label: '404.html existe', ok: false, detail: 'no existe' })
+    return checks
+  }
+  const markup = markupOnly(page)
+  const canonical = attr(
+    /<link\b[^>]*\srel\s*=\s*["']?canonical["']?[^>]*>/i.exec(markupOnly(html))?.[0] ?? '',
+    'href',
+  )
+  /** @type {string[]} */
+  const urls = []
+  for (const [tag] of markup.matchAll(/<[a-z][a-z0-9-]*\b[^>]*>/gi)) {
+    for (const match of tag.matchAll(/\s([a-z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+      const name = (match[1] ?? '').toLowerCase()
+      if (URL_ATTRIBUTES.has(name))
+        urls.push(...urlsOf(name, match[2] ?? match[3] ?? match[4] ?? ''))
+    }
+  }
+  const resources = [
+    ...markup.matchAll(/<(script|link|img|picture|source|video|audio|iframe|object|embed)\b/gi),
+  ]
+  const h1 = [...markup.matchAll(/<h1\b/gi)].length
+  const lang = attr(/<html\b[^>]*>/i.exec(markup)?.[0] ?? '', 'lang')
+  const robots = attr(
+    /<meta\b[^>]*\sname\s*=\s*["']?robots["']?[^>]*>/i.exec(markup)?.[0] ?? '',
+    'content',
+  )
+  checks.push(
+    {
+      label: '404: autónoma',
+      ok: resources.length === 0,
+      detail: resources.length === 0 ? 'sin recursos' : resources.map((m) => `<${m[1]}>`).join(' '),
+    },
+    {
+      label: '404: enlace al inicio',
+      ok: canonical !== null && urls.length > 0 && urls.every((url) => url === canonical),
+      detail: urls.length === 0 ? 'sin enlaces' : urls.join(', '),
+    },
+    {
+      label: '404: lang, noindex, <h1>',
+      ok: lang === 'es' && /\bnoindex\b/.test(robots ?? '') && h1 === 1,
+      detail: `lang=${lang ?? '—'} robots=${robots ?? '—'} ${h1} <h1>`,
+    },
+    ...checkInitialVisibility(page).map((check) => ({ ...check, label: `404: ${check.label}` })),
+  )
+  return checks
+}
+
 let html = ''
 try {
   html = await readFile(path.join(DIST, 'index.html'), 'utf8')
@@ -548,6 +629,14 @@ try {
 }
 checkStructure(html, sitemapXml)
 await checkViteConfig()
+/** @type {string | null} */
+let notFoundHtml = null
+try {
+  notFoundHtml = await readFile(path.join(DIST, '404.html'), 'utf8')
+} catch {
+  // Sin 404.html: la fila «404.html existe» falla.
+}
+const notFound = checkNotFoundPage(notFoundHtml, html)
 
 const labelWidth = Math.max(...rows.map((row) => row.label.length), 'Recurso'.length) + 2
 const valueWidth = Math.max(...rows.map((row) => row.value.length), 'Medido'.length) + 2
@@ -574,16 +663,19 @@ function printChecks(title, checks) {
 }
 printChecks('D-7 · dist/index.html visible sin JS y sin iframes', visibility)
 printChecks('D-8 · dist/index.html prerenderizado y válido bajo un subdirectorio', structure)
+printChecks('D-7 y D-8 · dist/404.html autónoma', notFound)
 
 const failed = rows.filter((row) => !row.ok)
 const hidden = visibility.filter((check) => !check.ok)
 const broken = structure.filter((check) => !check.ok)
-if (failed.length || hidden.length || broken.length || errors.length) {
+const missing404 = notFound.filter((check) => !check.ok)
+if (failed.length || hidden.length || broken.length || missing404.length || errors.length) {
   console.error('')
   for (const row of failed) console.error(`✘ D-5 ${row.label}: ${row.value} (límite ${row.limit})`)
   for (const check of hidden)
     console.error(`✘ D-7 ${check.label}: ${check.detail} en dist/index.html`)
   for (const check of broken) console.error(`✘ D-8 ${check.label}: ${check.detail}`)
+  for (const check of missing404) console.error(`✘ D-7/D-8 ${check.label}: ${check.detail}`)
   for (const error of errors) console.error(`✘ ${error}`)
   process.exit(1)
 }

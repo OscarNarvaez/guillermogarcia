@@ -2,6 +2,7 @@
   "ci": {
     "collect": {
       "staticDistDir": "./dist",
+      "url": ["http://localhost/index.html"],
       "numberOfRuns": 3,
       "settings": { "chromeFlags": "--force-prefers-no-reduced-motion --disable-gpu" }
     },
