@@ -30,10 +30,11 @@ Métricas: LCP < 2,5 s, CLS < 0,05, TBT < 200 ms.
 
 **Excepción por Aurora (decisión del cliente, 2026-12-13):** las metas anteriores se exigen a la página **sin Aurora montada**
 (reduced-motion, sin GPU, `saveData` o pocos núcleos), que es lo que mide `pnpm lhci` en local con Brave headless y en el CI sin GPU.
-Con Aurora montada queda una sola tarea larga: la creación de su contexto WebGL, el único de la página (medido sin estrangulamiento en
-Brave con GPU: 6–90 ms con la GPU ya activa y hasta ≈ 0,6 s en frío). El shader se compila en paralelo y ya no bloquea (adaptación de
-Aurora en 04). Medido con Lighthouse móvil, Brave y `--force-prefers-no-reduced-motion`, con Aurora montada en las 3 ejecuciones:
-rendimiento 93–99, TBT 130–324 ms, LCP 1,5 s y CLS 0,0014. El cliente **acepta** que, con Aurora, el rendimiento o el TBT queden por
+Con Aurora montada queda, en la práctica, una sola tarea larga: la creación de su contexto WebGL, el único de la página (medido sin
+estrangulamiento en Brave con GPU: 6–90 ms con la GPU ya activa y hasta ≈ 0,9 s en frío). El shader se compila en paralelo y ya no
+bloquea (adaptación de Aurora en 04), aunque alguna consulta de su estado puede rozar los 50 ms. Medido con Lighthouse móvil, Brave y
+`--force-prefers-no-reduced-motion`, con Aurora montada: rendimiento ≈ 90–100, TBT ≈ 0,1–0,4 s, LCP 1,5 s y CLS 0,0014. Son rangos
+aproximados de pocas series de 3 ejecuciones (la variación entre series es grande), no límites. El cliente **acepta** que, con Aurora, el rendimiento o el TBT queden por
 debajo de las metas. Aun así se exige: LCP < 2,5 s y CLS < 0,05 también con Aurora, y que Aurora
 nunca se monte antes de la hidratación ni bloquee el LCP. Cualquier mejora que reduzca ese coste sin quitar Aurora es bienvenida.
 
@@ -48,10 +49,19 @@ En local, `pnpm lhci` necesita un navegador Chromium. Si no hay Chrome instalado
    y `width`/`height` declarados. Nunca usa `loading="lazy"`.
 3. Imágenes del **primer pantallazo** (logo del hero, logo de la navbar): sin `loading="lazy"`, con `width`/`height`.
    **Todas las demás**: `loading="lazy"`, `decoding="async"` y `width`/`height` declarados (sin CLS).
-4. **Videos:** `preload="none"` + IntersectionObserver (`rootMargin` ≥ 300 px), como `hydrateVideo` + `initDeferredMedia` de Gustavo
-   (`index.html:660-716`). Sin reproducción automática con `saveData` ni con reduced-motion.
-5. **Embeds de terceros (YouTube/Facebook):** fachada de clic para cargar. **Ningún iframe de terceros en el HTML inicial.**
-   La única petición a terceros permitida antes del clic es la miniatura de YouTube (`i.ytimg.com`), con carga diferida.
+4. **Videos** (`ui/LazyVideo`): `preload="none"` y **ni póster ni fuente** en el HTML inicial (el atributo `poster` no admite carga
+   diferida). Con IntersectionObserver (`rootMargin` ≥ 300 px), como `hydrateVideo` + `initDeferredMedia` de Gustavo
+   (`index.html:660-716`), se asigna el póster y la fuente, pero **sin** llamar a `load()` al acercarse (en Chromium fuerza la
+   petición del archivo aunque `preload` sea `none`). Con `saveData` o reduced-motion, al acercarse solo se asigna el póster (una
+   imagen); la fuente no se asigna sola (ni carga ni reproducción automática): el video se carga y reproduce cuando el usuario pulsa
+   «Reproducir el video». Proporción reservada con `width`/`height` y `aspect-ratio`, y fondo de la paleta (sin CLS).
+5. **Embeds de terceros:** **ningún iframe de terceros en el HTML inicial** (D-7).
+   - YouTube: fachada de clic para cargar (`ui/EmbedFacade`); el iframe de `youtube-nocookie.com` se crea solo al hacer clic, con
+     `title`, `allow` mínimo (`autoplay; encrypted-media; picture-in-picture`), `loading="lazy"` y `referrerpolicy`. La única petición
+     a terceros permitida antes del clic es la miniatura de YouTube (`i.ytimg.com`), con carga diferida (o una miniatura propia).
+   - Facebook: **sin SDK ni iframe**; imagen propia y enlace externo a la publicación (pestaña nueva, I-5). Desviación consciente
+     respecto a Gustavo (`index.html:308-317`, iframe diferido): el plugin de Facebook pone cookies de terceros y no tiene modo sin
+     cookies (ver 03, «Equivalencias»).
 6. **Aurora:** carga diferida y condicionada (ver [04-animaciones.md](04-animaciones.md#aurora-condiciones-de-montaje)); se pausa fuera de pantalla.
 7. **Fuentes:** `font-display: swap`. La fuente de títulos se precarga si hace falta, sin provocar CLS.
 8. Secciones bajo el primer pantallazo: **sin** `content-visibility: auto`. Gustavo lo usaba (`styles.css:434-437`), pero saca del árbol de

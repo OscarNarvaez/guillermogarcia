@@ -51,7 +51,7 @@ export function Footer() {
               <li key={link.href}>
                 <a
                   href={link.href}
-                  className="font-bold text-white/90 underline-offset-4 transition-colors duration-200 ease-out hover:text-gold hover:underline"
+                  className="font-bold text-white/90 underline-offset-4 transition-ui duration-200 ease-out hover:text-gold hover:underline"
                 >
                   {link.label}
                 </a>
@@ -69,11 +69,11 @@ export function Footer() {
                   <ExternalLink
                     link={link}
                     label={`${name} ${ui.socialOf} ${site.name} ${ui.opensInNewTab}`}
-                    className="group flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-3 py-2.5 font-bold text-white transition-colors duration-200 ease-out hover:border-gold focus-visible:border-gold"
+                    className="group flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-3 py-2.5 font-bold text-white transition-ui duration-200 ease-out hover:border-gold focus-visible:border-gold"
                   >
                     <SocialIcon
                       network={network}
-                      className="size-[1.125rem] shrink-0 text-white transition-colors duration-200 ease-out group-hover:text-gold group-focus-visible:text-gold"
+                      className="size-[1.125rem] shrink-0 text-white transition-ui duration-200 ease-out group-hover:text-gold group-focus-visible:text-gold"
                     />
                     <span>{name}</span>
                   </ExternalLink>

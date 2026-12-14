@@ -29,17 +29,30 @@ export interface CarouselSlideItem {
   readonly label?: string
 }
 
+/**
+ * - `slideshow` (Quién soy): una diapositiva por vista, circular, autoavance de 7 s con pausa y puntos.
+ * - `cards` (Sala de prensa): 1, 2 o 3 tarjetas por vista (por debajo de 720 px, de 720 a 1079 px y desde
+ *   1080 px, como Gustavo `index.html:622`), sin bucle (‹ › desactivados en los extremos), sin autoavance
+ *   ni puntos, como el `initNewsCarousel` de Gustavo (`index.html:607-657`).
+ */
+export type CarouselVariant = 'slideshow' | 'cards'
+
 interface CarouselProps {
   /** Nombre accesible del carrusel. */
   label: string
   slides: readonly CarouselSlideItem[]
   interval?: number
+  variant?: CarouselVariant
+  /** Nombres accesibles de las flechas (por defecto, «Diapositiva anterior/siguiente»). */
+  previousLabel?: string
+  nextLabel?: string
 }
 
 /** Quién controla la reproducción: `auto` (avanza salvo con reduced-motion) o la elección del usuario. */
 type PlayState = 'auto' | 'playing' | 'paused'
 
 const wrap = (index: number, count: number) => ((index % count) + count) % count
+const clamp = (index: number, max: number) => Math.min(Math.max(index, 0), max)
 
 /**
  * El foco pausa el autoavance solo si es de teclado (`:focus-visible`, como el foco de SpotlightCard). Un
@@ -55,33 +68,79 @@ function isKeyboardFocus(target: EventTarget) {
   }
 }
 
-const CONTROL =
-  'grid size-9 place-items-center rounded-full border border-white/50 bg-ggr-950/70 md:size-11 text-white backdrop-blur-sm transition-colors duration-200 ease-out hover:border-gold hover:bg-ggr-950/90 hover:text-gold'
+/**
+ * Distancia (px) entre el inicio de dos diapositivas seguidas: el ancho de una diapositiva más el hueco. Con
+ * una por vista es el ancho del riel. `0` si todavía no hay maquetación (servidor, jsdom).
+ */
+function slideStep(track: HTMLElement): number {
+  const [first, second] = track.children
+  if (first && second) {
+    const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left
+    if (step > 0) return step
+  }
+  return track.clientWidth
+}
 
 /**
- * Carrusel propio y ligero (03-secciones, «Carrusel Quién soy»; Gustavo `index.html:526-605`), con el patrón
- * «Carousel» de WAI-ARIA APG:
+ * Microinteracciones de 200 ms (`transition-ui`: color, fondo y borde, nunca el anillo de foco; P-4).
+ * - Sobre oscuro (Quién soy): blanco, con hover `gold`; anillo `gold` (`surface-dark`).
+ * - Sobre claro (Sala de prensa): `ggr-900` con icono blanco (10,8:1), hover `ggr-950`; anillo `ggr-900`.
+ *   Desactivado (extremos): atenuado; `disabled` nativo, así que tampoco recibe el foco.
+ */
+const CONTROL =
+  'grid size-9 place-items-center rounded-full border border-white/50 bg-ggr-950/70 md:size-11 text-white backdrop-blur-sm transition-ui duration-200 ease-out hover:border-gold hover:bg-ggr-950/90 hover:text-gold'
+const CARD_CONTROL =
+  'grid size-11 place-items-center rounded-full bg-ggr-900 text-white shadow-[0_10px_24px_-12px_color-mix(in_oklab,var(--color-black)_45%,transparent)] transition-ui duration-200 ease-out hover:bg-ggr-950 disabled:cursor-not-allowed disabled:bg-ggr-900/35 disabled:shadow-none'
+
+/** 1/2/3 por vista con huecos de 1,25 rem (`gap-5`, 20 px como Gustavo). Clases completas para Tailwind. */
+const CARD_SLIDE =
+  'w-full shrink-0 snap-start min-[720px]:w-[calc((100%_-_1.25rem)/2)] min-[1080px]:w-[calc((100%_-_2.5rem)/3)]'
+
+/**
+ * Carrusel propio y ligero (03-secciones, «Carrusel Quién soy» y «Sala de prensa»; Gustavo
+ * `index.html:526-657`), con el patrón «Carousel» de WAI-ARIA APG:
  * - riel horizontal con scroll-snap: todas las diapositivas se renderizan visibles (nada oculto, D-7) y se
  *   puede deslizar con el dedo; el índice activo sigue al desplazamiento;
- * - autoavance cada 7 s (circular). Se pausa con el **botón de pausa/reproducción** (siempre visible,
- *   WCAG 2.2.2), con el ratón encima, con el foco dentro, con la pestaña oculta y fuera de pantalla.
- *   Con reduced-motion no avanza solo (el usuario puede reproducirlo a propósito con el botón);
- * - flechas ‹ ›, puntos con `aria-current` y `←`/`→` con el foco dentro;
+ * - `slideshow`: autoavance cada 7 s (circular). Se pausa con el **botón de pausa/reproducción** (siempre
+ *   visible con JS, WCAG 2.2.2), con el ratón encima, con el foco de teclado dentro, con la pestaña oculta y
+ *   fuera de pantalla. Con reduced-motion no avanza solo (el usuario puede reproducirlo con el botón);
+ * - `cards`: sin autoavance; el índice es el de la primera tarjeta visible y llega como mucho a
+ *   «total − tarjetas por vista», que se mide en el navegador (ResizeObserver) porque depende del ancho;
+ * - flechas ‹ ›, puntos con `aria-current` (`slideshow`) y `←`/`→` con el foco dentro;
  * - `aria-roledescription` "carrusel"/"diapositiva" y etiquetas "N de M";
  * - anuncio para lectores de pantalla (`aria-live="polite"`, texto que cambia): solo cuando el cambio lo
  *   provoca el usuario (flechas, puntos, teclado o deslizar). El autoavance no anuncia, para no repetir un
  *   aviso cada 7 s mientras se lee otra parte de la página (APG: la región viva va desactivada mientras
- *   rota). Al autoavanzar se vacía el anuncio, para que el siguiente cambio del usuario se lea siempre.
+ *   rota). Al autoavanzar se vacía el anuncio, para que el siguiente cambio del usuario se lea siempre;
+ * - sin JS no hay controles (`data-requires-js`, P-5): no funcionarían. Las diapositivas siguen visibles y el
+ *   riel (`data-carousel-track`) muestra su barra de desplazamiento (src/index.css, C-7 de la Fase 4), para
+ *   llegar con el ratón a las que no caben.
  *
  * Seguro en el servidor: el primer render no lee nada del navegador (I-12).
  */
-export function Carousel({ label, slides, interval = CAROUSEL_INTERVAL_MS }: CarouselProps) {
+export function Carousel({
+  label,
+  slides,
+  interval = CAROUSEL_INTERVAL_MS,
+  variant = 'slideshow',
+  previousLabel = ui.previousSlide,
+  nextLabel = ui.nextSlide,
+}: CarouselProps) {
   const count = slides.length
+  const cards = variant === 'cards'
+  const loop = !cards
   const rootRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
+  const prevRef = useRef<HTMLButtonElement>(null)
+  const nextRef = useRef<HTMLButtonElement>(null)
   /** Destino de un desplazamiento programático en curso (mientras dura, el scroll no cambia el índice). */
   const scrollTargetRef = useRef<number | null>(null)
   const [index, setIndex] = useState(0)
+  /**
+   * Último índice al que se puede llegar. `slideshow`: la última diapositiva. `cards`: hasta medir, también
+   * (servidor e hidratación: ‹ desactivado y › activo); luego, «total − tarjetas por vista».
+   */
+  const [maxIndex, setMaxIndex] = useState(Math.max(0, count - 1))
   const [playState, setPlayState] = useState<PlayState>('auto')
   const [hovered, setHovered] = useState(false)
   const [focusWithin, setFocusWithin] = useState(false)
@@ -92,25 +151,81 @@ export function Carousel({ label, slides, interval = CAROUSEL_INTERVAL_MS }: Car
   const pageVisible = usePageVisible()
   const inView = useInView(rootRef)
 
-  const playing = playState === 'playing' || (playState === 'auto' && !reducedMotion)
+  const autoplay = !cards
+  const playing = autoplay && (playState === 'playing' || (playState === 'auto' && !reducedMotion))
   const advancing = playing && !hovered && !focusWithin && pageVisible && inView && count > 1
+  const atStart = !loop && index <= 0
+  const atEnd = !loop && index >= maxIndex
+
+  /** Índice válido: circular en `slideshow`, limitado a [0, maxIndex] en `cards`. */
+  const normalize = useCallback(
+    (next: number) => (loop ? wrap(next, count) : clamp(next, maxIndex)),
+    [loop, count, maxIndex],
+  )
 
   /** Cambio pedido por el usuario: se anuncia. */
   const goTo = useCallback(
     (next: number) => {
-      const target = wrap(next, count)
+      const target = normalize(next)
+      if (!loop && target === indexRef.current) return
       setIndex(target)
       const label = slides[target]?.label
       setAnnouncement(
         `${ui.slideAnnouncement} ${target + 1} ${ui.slideOf} ${count}${label ? `: ${label}` : ''}`,
       )
     },
-    [count, slides],
+    [normalize, loop, count, slides],
+  )
+
+  /** Flecha que debe recibir el foco cuando se pinte el nuevo índice (ver `step`). */
+  const focusAfterRef = useRef<HTMLButtonElement | null>(null)
+
+  /**
+   * Flechas y `←`/`→` (la misma ruta). En `cards`, la flecha que llega a un extremo queda desactivada
+   * (`disabled` la saca del orden de foco): si tenía el foco, este pasa a la flecha contraria en cuanto se
+   * pinta el cambio (antes estaría desactivada si venía del extremo opuesto), para no perderlo.
+   */
+  const step = useCallback(
+    (delta: number) => {
+      const target = normalize(index + delta)
+      // Ya en el extremo, `goTo` no hace nada, y la flecha de ese lado está desactivada (no puede tener el
+      // foco): no queda ningún traspaso de foco pendiente.
+      goTo(target)
+      if (loop) return
+      const leaving = delta > 0 ? nextRef.current : prevRef.current
+      const reachesEdge = delta > 0 ? target >= maxIndex : target <= 0
+      if (reachesEdge && leaving && document.activeElement === leaving) {
+        focusAfterRef.current = delta > 0 ? prevRef.current : nextRef.current
+      }
+    },
+    [normalize, index, loop, goTo, maxIndex],
   )
 
   useEffect(() => {
     indexRef.current = index
+    const pending = focusAfterRef.current
+    focusAfterRef.current = null
+    pending?.focus()
   }, [index])
+
+  // `cards`: cuántas tarjetas caben (1, 2 o 3 según el ancho) fija el último índice. Se mide al montar y con
+  // cada cambio de tamaño del riel (ResizeObserver, 05 regla 10). Sin maquetación (jsdom) no se toca.
+  useEffect(() => {
+    const track = trackRef.current
+    if (!cards || !track) return undefined
+    const measure = () => {
+      const distance = slideStep(track)
+      if (distance <= 0 || !track.clientWidth) return
+      const last = Math.max(0, Math.round((track.scrollWidth - track.clientWidth) / distance))
+      setMaxIndex(last)
+      setIndex((current) => Math.min(current, last))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(track)
+    return () => observer.disconnect()
+  }, [cards, count])
 
   // Autoavance (sin anuncio): cada cambio de diapositiva (o de condiciones) reinicia la cuenta, como
   // `restart()` de Gustavo.
@@ -127,7 +242,9 @@ export function Carousel({ label, slides, interval = CAROUSEL_INTERVAL_MS }: Car
   useEffect(() => {
     const track = trackRef.current
     if (!track || !track.clientWidth) return
-    const left = index * track.clientWidth
+    const distance = slideStep(track)
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth)
+    const left = cards ? Math.min(index * distance, maxScroll) : index * distance
     if (Math.abs(track.scrollLeft - left) < 2) return
     scrollTargetRef.current = index
     const smooth = !window.matchMedia(REDUCED_MOTION_QUERY).matches
@@ -136,7 +253,7 @@ export function Carousel({ label, slides, interval = CAROUSEL_INTERVAL_MS }: Car
     } else {
       track.scrollLeft = left
     }
-  }, [index])
+  }, [index, cards])
 
   // El índice sigue al riel cuando lo desliza el usuario (listener pasivo y limitado con rAF, 05 regla 10).
   useEffect(() => {
@@ -144,7 +261,7 @@ export function Carousel({ label, slides, interval = CAROUSEL_INTERVAL_MS }: Car
     if (!track) return undefined
     let frame = 0
     let release = 0
-    const current = () => wrap(Math.round(track.scrollLeft / Math.max(1, track.clientWidth)), count)
+    const current = () => normalize(Math.round(track.scrollLeft / Math.max(1, slideStep(track))))
     /** Fuera de un desplazamiento programático, un índice distinto solo puede venir del usuario. */
     const follow = () => {
       const next = current()
@@ -185,23 +302,34 @@ export function Carousel({ label, slides, interval = CAROUSEL_INTERVAL_MS }: Car
       if (frame) window.cancelAnimationFrame(frame)
       window.clearTimeout(release)
     }
-  }, [count, goTo])
+  }, [normalize, goTo])
 
-  // ←/→ con el foco dentro del carrusel (en el riel o en cualquiera de sus botones), como Gustavo
-  // (`index.html:592-601`). Se escucha en el contenedor, que delega las teclas de sus hijos enfocables.
+  // ←/→ con el foco dentro del carrusel (en el riel, en sus botones o en el contenido de una diapositiva),
+  // como Gustavo (`index.html:592-601`). Se escucha en el contenedor, que delega las teclas de sus hijos.
+  // - Misma ruta que las flechas (`step`): si la flecha enfocada se desactiva, el foco pasa a la otra.
+  // - Con el foco en un enlace o un botón de una diapositiva, desplazar el riel lo dejaría fuera de la vista
+  //   (WCAG 2.4.11). Antes de desplazar, el foco pasa al riel: es el elemento enfocable del propio carrusel
+  //   (región desplazable con nombre, «Diapositivas»), sigue a la vista con su anillo y la región viva anuncia
+  //   la diapositiva nueva. Así `←`/`→` hacen lo mismo en todo el carrusel, como dice 03, y el foco nunca sale
+  //   del widget (APG: el foco solo se mueve como respuesta a una acción del usuario y dentro del componente).
   useEffect(() => {
     const root = rootRef.current
     if (!root) return undefined
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      if (event.key === 'ArrowLeft') goTo(index - 1)
-      else if (event.key === 'ArrowRight') goTo(index + 1)
-      else return
+      const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+      if (!delta) return
       event.preventDefault()
+      const track = trackRef.current
+      const target = event.target
+      if (track && target instanceof Node && target !== track && track.contains(target)) {
+        track.focus({ preventScroll: true })
+      }
+      step(delta)
     }
     root.addEventListener('keydown', onKeyDown)
     return () => root.removeEventListener('keydown', onKeyDown)
-  }, [goTo, index])
+  }, [step])
 
   const onPointerEnter = (event: PointerEvent<HTMLDivElement>) => {
     // Solo el ratón: en pantallas táctiles, un toque no debe dejar el carrusel pausado para siempre.
@@ -210,6 +338,75 @@ export function Carousel({ label, slides, interval = CAROUSEL_INTERVAL_MS }: Car
 
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusWithin(false)
+  }
+
+  const slideNodes = slides.map((slide, slideIndex) => (
+    <div
+      key={slide.key}
+      role="group"
+      aria-roledescription={ui.slideRole}
+      aria-label={`${slideIndex + 1} ${ui.slideOf} ${count}`}
+      aria-current={slideIndex === index ? 'true' : undefined}
+      className={cards ? CARD_SLIDE : 'w-full shrink-0 snap-start snap-always'}
+    >
+      {slide.content}
+    </div>
+  ))
+
+  const status = (
+    <p className="sr-only" aria-live="polite" aria-atomic="true" data-carousel-status="">
+      {announcement}
+    </p>
+  )
+
+  if (cards) {
+    return (
+      <div
+        ref={rootRef}
+        role="region"
+        aria-roledescription={ui.carouselRole}
+        aria-label={label}
+        data-carousel-index={index}
+        data-carousel-variant={variant}
+      >
+        {/* `p-2 -m-2`: deja ver la sombra y el anillo de foco de las tarjetas, que el riel recortaría. */}
+        <div
+          ref={trackRef}
+          role="group"
+          tabIndex={KEYBOARD_FOCUSABLE}
+          aria-label={ui.carouselSlides}
+          data-carousel-track=""
+          className="-m-2 flex snap-x snap-mandatory scroll-px-2 gap-5 overflow-x-auto overscroll-x-contain rounded-2xl p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {slideNodes}
+        </div>
+
+        {status}
+
+        <div data-requires-js="" className="mt-8 flex items-center justify-center gap-4">
+          <button
+            ref={prevRef}
+            type="button"
+            onClick={() => step(-1)}
+            disabled={atStart}
+            aria-label={previousLabel}
+            className={CARD_CONTROL}
+          >
+            <ChevronIcon direction="left" className="size-5" />
+          </button>
+          <button
+            ref={nextRef}
+            type="button"
+            onClick={() => step(1)}
+            disabled={atEnd}
+            aria-label={nextLabel}
+            className={CARD_CONTROL}
+          >
+            <ChevronIcon direction="right" className="size-5" />
+          </button>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -223,6 +420,7 @@ export function Carousel({ label, slides, interval = CAROUSEL_INTERVAL_MS }: Car
       onFocus={(event) => setFocusWithin(isKeyboardFocus(event.target))}
       onBlur={onBlur}
       data-carousel-index={index}
+      data-carousel-variant={variant}
     >
       <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-ggr-900 shadow-[0_24px_60px_-20px_color-mix(in_oklab,var(--color-black)_60%,transparent)]">
         <div
@@ -230,50 +428,40 @@ export function Carousel({ label, slides, interval = CAROUSEL_INTERVAL_MS }: Car
           role="group"
           tabIndex={KEYBOARD_FOCUSABLE}
           aria-label={ui.carouselSlides}
+          data-carousel-track=""
           className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {slides.map((slide, slideIndex) => (
-            <div
-              key={slide.key}
-              role="group"
-              aria-roledescription={ui.slideRole}
-              aria-label={`${slideIndex + 1} ${ui.slideOf} ${count}`}
-              aria-current={slideIndex === index ? 'true' : undefined}
-              className="w-full shrink-0 snap-start snap-always"
-            >
-              {slide.content}
-            </div>
-          ))}
+          {slideNodes}
         </div>
 
         <button
           type="button"
-          onClick={() => goTo(index - 1)}
-          aria-label={ui.previousSlide}
+          onClick={() => step(-1)}
+          aria-label={previousLabel}
+          data-requires-js=""
           className={`${CONTROL} absolute top-1/2 left-2 -translate-y-1/2 md:left-4`}
         >
           <ChevronIcon direction="left" className="size-5" />
         </button>
         <button
           type="button"
-          onClick={() => goTo(index + 1)}
-          aria-label={ui.nextSlide}
+          onClick={() => step(1)}
+          aria-label={nextLabel}
+          data-requires-js=""
           className={`${CONTROL} absolute top-1/2 right-2 -translate-y-1/2 md:right-4`}
         >
           <ChevronIcon direction="right" className="size-5" />
         </button>
       </div>
 
-      <p className="sr-only" aria-live="polite" aria-atomic="true" data-carousel-status="">
-        {announcement}
-      </p>
+      {status}
 
-      <div className="mt-5 flex items-center justify-center gap-4">
+      <div data-requires-js="" className="mt-5 flex items-center justify-center gap-4">
         <button
           type="button"
           onClick={() => setPlayState(playing ? 'paused' : 'playing')}
           aria-label={playing ? ui.pauseCarousel : ui.playCarousel}
-          className="grid size-11 place-items-center rounded-full border border-white/40 text-white transition-colors duration-200 ease-out hover:border-gold hover:text-gold"
+          className="grid size-11 place-items-center rounded-full border border-white/40 text-white transition-ui duration-200 ease-out hover:border-gold hover:text-gold"
         >
           {playing ? <PauseIcon className="size-4" /> : <PlayIcon className="size-4" />}
         </button>

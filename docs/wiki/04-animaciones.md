@@ -41,6 +41,11 @@ solo cuando un componente de la lista los necesita.
 1. **Animaciones de entrada y continuas:** solo `transform`, `opacity` y `filter`.
    **Microinteracciones** (hover, foco, estado activo, navbar al hacer scroll; ≤ 250 ms): además, `color`, `background-color`,
    `border-color` y `box-shadow`. **Nunca** se animan propiedades de layout (`width`, `height`, `top`, `left`, `margin`, `padding`…).
+   El **anillo de foco no se anima** (aparece ya con su color de 01): los componentes usan la utilidad `transition-ui` de
+   `src/index.css` (color, fondo, borde, subrayado, `fill` y `stroke`) y nunca `transition-colors`, `transition-all` ni la clase
+   `transition` sola, que incluyen `outline-color`, ni `transition-[…]` con `outline`. En un elemento `focus-dual`, el halo blanco
+   es una sombra y forma parte del anillo: ese elemento **no** anima `box-shadow` (el botón de WhatsApp solo anima `translate`). Lo
+   comprueba `rules.test.ts`.
 2. Las entradas ocurren **una sola vez** por elemento (`once`), al entrar en pantalla.
 3. Nada de animaciones infinitas que llamen la atención (pulsos, rebotes, flotación). Única excepción: el barrido lento de ShinyText y la propia Aurora.
 4. Duraciones: micro-interacciones de 150–250 ms; entradas ≤ 800 ms. Curvas `power2/power3.out` o `ease-out`.
@@ -54,7 +59,9 @@ solo cuando un componente de la lista los necesita.
 6. **El elemento LCP (logo del hero) nunca empieza oculto ni animado.** Las entradas solo se aplican a elementos secundarios.
 7. **Nada oculto sin JS:** el HTML prerenderizado no puede llevar contenido con `opacity: 0`, `visibility: hidden` ni la clase `invisible`
    como estado inicial. El estado oculto previo a una entrada se marca con el atributo `data-anim-pending`, que el CSS solo oculta
-   bajo `.js` (ver [02-arquitectura.md](02-arquitectura.md#contenido-visible-sin-js)). El componente quita el atributo cuando empieza su animación,
+   bajo `.js` (ver [02-arquitectura.md](02-arquitectura.md#contenido-visible-sin-js)). El único otro estado oculto del HTML inicial
+   es `data-requires-js`, y solo para **controles** que no funcionan sin JS (flechas, pausa, puntos, «Reproducir»), nunca para
+   contenido; se ocultan solo **sin** la clase `js` (02, D-7). El componente quita el atributo cuando empieza su animación,
    y **de inmediato** si hay `prefers-reduced-motion: reduce`. El HTML estático lo comprueba **D-7** y la retirada con reduced-motion,
    **T-11** (ver 06). Los elementos ocultos por **estado de interfaz** (overlay del menú cerrado, diapositivas inactivas, contenido
    de pestañas) usan el atributo `hidden`, `inert` o no se renderizan; nunca la clase `invisible`.

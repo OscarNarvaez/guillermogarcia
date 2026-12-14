@@ -66,7 +66,7 @@ Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, redes
 1. Datos de campaña → `src/config/site.ts`.
 2. Textos → `src/content/<sección>.ts`.
 3. Imágenes → `public/img/<sección>/` en **WebP o AVIF**, con ancho y alto reales declarados en el contenido.
-4. Videos → `public/video/` en MP4 (H.264), con póster en WebP.
+4. Videos → `public/video/` en MP4 (H.264), con póster en WebP y subtítulos WebVTT en español (obligatorios, WCAG 1.2.2).
 5. Dominio → `site.ts` (`domain`). El build genera `CNAME`, `robots.txt` y `sitemap.xml` automáticamente.
 
 ## Build y prerender (SSG)
@@ -93,12 +93,31 @@ en `/guillermogarcia/` lo ignoran los rastreadores, porque solo cuenta el de la 
 Los estados iniciales ocultos de las animaciones se expresan con el atributo `data-anim-pending`, y el CSS solo los oculta
 bajo `.js [data-anim-pending] { visibility: hidden; }`. Sin JS, todo el contenido prerenderizado es visible.
 
+El segundo y último estado oculto permitido es el de los **controles que solo funcionan con JS** (flechas, pausa y puntos de los
+carruseles, botones «Reproducir»): llevan el atributo `data-requires-js` y el CSS los oculta con
+`html:not(.js) [data-requires-js] { display: none; }`, es decir, sin JS o cuando la red de seguridad quita `js`. Nunca marca
+contenido: dentro no puede haber texto visible ni etiquetas como `<h3>`, `<p>`, `<img>` o `<a>` (lo comprueba **D-7**). Sin esos
+controles, los rieles de los carruseles muestran su barra de desplazamiento (`html:not(.js) [data-carousel-track]`).
+
 **Red de seguridad:** el mismo script en línea programa un `setTimeout` de 4 s que quita la clase `js` si `<html>` todavía no tiene
 el atributo `data-hydrated`. `entry-client.tsx` pone ese atributo al empezar a hidratar. Así, si el bundle no carga
 (error de red, JS bloqueado a medias), el contenido marcado vuelve a ser visible.
 
 **CSP futura:** si se añade una Content-Security-Policy, el script en línea se admitirá por **hash** (`sha256-…`), calculado en el build
 (`scripts/prerender.mjs`), porque cualquier cambio de espacios o comentarios lo invalida. Nunca con `unsafe-inline`.
+
+Dominios de terceros que tendría que admitir (Fase 4; todo lo demás, `'self'`):
+
+| Directiva | Origen | Para qué | Cuándo se pide |
+|---|---|---|---|
+| `img-src` | `https://i.ytimg.com` | Miniatura de un video de YouTube sin miniatura propia | Al acercarse la tarjeta (`loading="lazy"`) |
+| `frame-src` | `https://www.youtube-nocookie.com` | Reproductor de YouTube | **Solo** tras el clic en la fachada |
+
+- El reproductor carga por su cuenta recursos de Google (`googlevideo.com`, `gstatic.com`, `i.ytimg.com`) **dentro del iframe**: los
+  rige la política de YouTube, no la del sitio, así que no hace falta añadirlos.
+- Facebook no necesita nada: no hay SDK ni iframe, solo un enlace externo (los enlaces no están sujetos a la CSP).
+- El video propio (`media-src`) y los subtítulos se sirven desde el propio sitio (`'self'`).
+- Si se añade otro proveedor de embebidos, se amplía esta tabla.
 
 ### Licencias de terceros
 

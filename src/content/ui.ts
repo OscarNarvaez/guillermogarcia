@@ -67,6 +67,23 @@ export const ui = {
 
   /** Marcador de imagen mientras no hay foto real (PlaceholderMedia). */
   imageComingSoon: 'Imagen próximamente',
+
+  /**
+   * Videos (LazyVideo de «¿Cómo votar?» y fachada de YouTube de la Sala de prensa): botón de reproducir
+   * («Reproducir el video: <título>»), marcador sin video, título del iframe y etiqueta de los subtítulos.
+   */
+  playVideo: 'Reproducir el video',
+  videoComingSoon: 'Video próximamente',
+  youtubeVideo: 'Video de YouTube',
+  captionsLanguage: 'Español',
+
+  /** Sala de prensa: flechas del carrusel (como Gustavo, `index.html:390-391`) y acciones de las tarjetas. */
+  previousNews: 'Noticias anteriores',
+  nextNews: 'Noticias siguientes',
+  watchOnFacebook: 'Ver en Facebook',
+  readArticle: 'Leer la nota',
+  /** Meses para las fechas de las notas («21 ene 2026», como Gustavo). */
+  months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
 } as const
 
 export type UiLabels = typeof ui

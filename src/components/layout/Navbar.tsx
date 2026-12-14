@@ -38,7 +38,7 @@ function WriteUsCta({
       link={link}
       label={ctaLabel}
       onClick={onClick}
-      className={`inline-flex items-center rounded-full bg-gold font-display font-extrabold tracking-wide text-ggr-950 uppercase transition-colors duration-200 ease-out hover:bg-ggr-900 hover:text-gold ${className}`}
+      className={`inline-flex items-center rounded-full bg-gold font-display font-extrabold tracking-wide text-ggr-950 uppercase transition-ui duration-200 ease-out hover:bg-ggr-900 hover:text-gold ${className}`}
     >
       {ui.writeUs}
     </ExternalLink>
@@ -173,7 +173,7 @@ export function Navbar() {
                   <li key={link.href}>
                     <a
                       href={link.href}
-                      className="block rounded-full px-3 py-2 font-display text-sm font-bold tracking-wide text-ggr-900 uppercase transition-colors duration-200 ease-out hover:bg-ggr-900/10"
+                      className="block rounded-full px-3 py-2 font-display text-sm font-bold tracking-wide text-ggr-900 uppercase transition-ui duration-200 ease-out hover:bg-ggr-900/10"
                     >
                       {link.label}
                     </a>
@@ -194,7 +194,7 @@ export function Navbar() {
               aria-controls={MOBILE_MENU_ID}
               aria-label={ui.openMenu}
               onClick={() => setOpen((value) => !value)}
-              className="grid size-11 place-items-center rounded-xl border border-ggr-900/25 text-ggr-900 transition-colors duration-200 ease-out hover:bg-ggr-900/10 min-[901px]:hidden"
+              className="grid size-11 place-items-center rounded-xl border border-ggr-900/25 text-ggr-900 transition-ui duration-200 ease-out hover:bg-ggr-900/10 min-[901px]:hidden"
             >
               <MenuIcon className="size-6" />
             </button>
@@ -215,7 +215,7 @@ export function Navbar() {
             type="button"
             onClick={() => closeMenu(true)}
             aria-label={ui.closeMenu}
-            className="absolute top-4 right-4 grid size-11 place-items-center rounded-full border border-white/35 text-white transition-colors duration-200 ease-out hover:bg-white/10"
+            className="absolute top-4 right-4 grid size-11 place-items-center rounded-full border border-white/35 text-white transition-ui duration-200 ease-out hover:bg-white/10"
           >
             <CloseIcon className="size-5" />
           </button>
@@ -227,7 +227,7 @@ export function Navbar() {
                     ref={index === 0 ? firstLinkRef : undefined}
                     href={link.href}
                     onClick={() => closeMenu(false)}
-                    className="font-display text-[clamp(1.5rem,7vw,2rem)] font-extrabold tracking-wide text-white uppercase transition-colors duration-200 ease-out hover:text-gold"
+                    className="font-display text-[clamp(1.5rem,7vw,2rem)] font-extrabold tracking-wide text-white uppercase transition-ui duration-200 ease-out hover:text-gold"
                   >
                     {link.label}
                   </a>

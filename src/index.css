@@ -44,6 +44,19 @@
 /* `.sr-only` siempre disponible (también para el SkipLink: `sr-only focus:not-sr-only`). */
 @source inline('sr-only focus:not-sr-only');
 
+/*
+ * Microinteracciones de color (regla 1 de 04): como `transition-colors`, pero SIN `outline-color`. Con
+ * `transition-colors`, el anillo de foco pasaba en 200 ms del color del texto (`currentColor`) al de 01-marca
+ * (P-4 de la verificación de la Fase 3): el anillo debe aparecer ya con su color. Se combina con
+ * `duration-*` y `ease-*`, como las utilidades de Tailwind. Ningún componente usa `transition-colors` ni
+ * `transition-all` (lo comprueba rules.test.ts).
+ */
+@utility transition-ui {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+  transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+  transition-duration: var(--tw-duration, var(--default-transition-duration));
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -224,6 +237,42 @@
   .whatsapp-label-enter {
     animation: whatsapp-label-in 500ms ease-out;
   }
+}
+
+/*
+ * Controles que solo funcionan con JS (flechas, puntos y pausa de los carruseles, botón de reproducir de los
+ * videos): sin JS, o si la red de seguridad de index.html quita `js` porque la aplicación no arrancó, no se
+ * muestran, para que no prometan algo que no hacen (P-5 de la verificación de la Fase 3). No es contenido:
+ * las diapositivas, las tarjetas y los pósters siguen visibles (regla 7 de 04, D-7). Fuera de las capas de
+ * Tailwind a propósito: así gana a utilidades de `display` como `grid` o `flex`.
+ */
+html:not(.js) [data-requires-js] {
+  display: none;
+}
+
+/*
+ * Sin JS no hay flechas: los rieles de los carruseles muestran su barra de desplazamiento, para alcanzar con
+ * el ratón las tarjetas y diapositivas que no caben (R-5; C-7 de la Fase 4). Con JS la ocultan sus utilidades
+ * (`[scrollbar-width:none]`, `[&::-webkit-scrollbar]:hidden`); estas reglas, fuera de las capas, les ganan.
+ * Color: `ggr-900` sobre claro (Sala de prensa) y `gold` sobre oscuro (Quién soy).
+ */
+html:not(.js) [data-carousel-track] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ggr-900) transparent;
+}
+html:not(.js) [data-carousel-variant='slideshow'] [data-carousel-track] {
+  scrollbar-color: var(--color-gold) transparent;
+}
+html:not(.js) [data-carousel-track]::-webkit-scrollbar {
+  display: block;
+  height: 8px;
+}
+html:not(.js) [data-carousel-track]::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: var(--color-ggr-900);
+}
+html:not(.js) [data-carousel-variant='slideshow'] [data-carousel-track]::-webkit-scrollbar-thumb {
+  background-color: var(--color-gold);
 }
 
 @media (prefers-reduced-motion: no-preference) {

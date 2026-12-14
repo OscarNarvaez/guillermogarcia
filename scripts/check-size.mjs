@@ -20,8 +20,11 @@
 //
 // D-7 · Contenido visible sin JS y sin embeds (regla 7 de 04-animaciones, regla 5 de 05-rendimiento):
 // dist/index.html no contiene las clases `invisible` ni `opacity-0` (con o sin variantes, p. ej.
-// `md:opacity-0`), ni `visibility: hidden`, ni `opacity: 0`, ni `<iframe`. El único estado oculto
-// permitido es el atributo `data-anim-pending` (oculto solo con la clase `js`).
+// `md:opacity-0`), ni `visibility: hidden`, ni `opacity: 0`, ni `<iframe`. Hay dos estados ocultos
+// permitidos: el atributo `data-anim-pending` (contenido que espera su entrada, oculto solo CON la clase `js`)
+// y el atributo `data-requires-js` (controles que solo funcionan con JS, ocultos solo SIN la clase `js`). Un
+// elemento `data-requires-js` no puede contener contenido: ni texto visible ni etiquetas como `<h3>`, `<p>`,
+// `<img>` o `<a>` (scripts/js-only-controls.mjs, C-5 del centinela de la Fase 4).
 //
 // D-8 · Build utilizable (I-12, I-17, `base` de 02-arquitectura, I-13): dist/index.html está
 // prerenderizado (`#root` contiene elementos y no quedan marcadores), tiene exactamente un `<h1>`, ningún
@@ -37,6 +40,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { jsOnlyContent } from './js-only-controls.mjs'
 import { findArtificialEntries } from './vite-entries.mjs'
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -417,6 +421,7 @@ function checkInitialVisibility(html) {
     // 0, 0.0, .0, 0% … (no 0.5 ni 0.05).
     { label: '`opacity: 0`', found: count(/opacity\s*:\s*(?:0+(?:\.0*)?|\.0+)%?(?![\d.])/gi) },
     { label: '`<iframe`', found: count(/<iframe\b/gi) },
+    { label: 'Contenido `data-requires-js`', found: jsOnlyContent(markup).offenders.length },
   ]
   return checks.map(({ label, found }) => ({ label, ok: found === 0, detail: occurrences(found) }))
 }

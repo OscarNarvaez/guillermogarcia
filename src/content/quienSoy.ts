@@ -1,4 +1,5 @@
 import { site } from '@/config/site'
+import type { MediaImage } from '@/content/media'
 
 /**
  * Contenido de "Quién soy" (Lorem ipsum hasta tener los textos y fotos reales; decisión del cliente).
@@ -6,13 +7,7 @@ import { site } from '@/config/site'
  * de la paleta (`PlaceholderMedia`), sin peso de imagen. Para la foto real: WebP/AVIF en
  * public/img/quien-soy/, con `width`/`height` reales y `alt` descriptivo (I-4).
  */
-export interface MediaImage {
-  /** Ruta relativa a public/ (p. ej. `img/quien-soy/trayectoria-1.webp`). */
-  readonly src: string
-  readonly width: number
-  readonly height: number
-  readonly alt: string
-}
+export type { MediaImage }
 
 export interface CarouselSlide {
   readonly id: string

@@ -6,9 +6,14 @@ import { describe, expect, it, vi } from 'vitest'
 import App from '@/App'
 import { FOOTER_GRID_WITH_SOCIAL, FOOTER_GRID_WITHOUT_SOCIAL } from '@/components/layout/Footer'
 import { site } from '@/config/site'
+import { prensa } from '@/content/prensa'
 import { ui } from '@/content/ui'
 
 const SOCIAL_COUNT = Object.keys(site.social).length
+/** Enlaces de la Sala de prensa (Facebook y notas) con la URL aún en `null` (Fase 4). */
+const PRESS_PENDING_LINKS = prensa.items.filter(
+  (item) => item.kind !== 'youtube' && item.url === null,
+).length
 
 describe('T-14 · App con los marcadores null de site.ts', () => {
   it('los datos de contacto y redes siguen pendientes (si cambian, esta prueba debe revisarse)', () => {
@@ -66,8 +71,9 @@ describe('T-14 · App con los marcadores null de site.ts', () => {
     const { container } = render(<App />)
 
     const pending = [...container.querySelectorAll(`[aria-disabled="true"]`)]
-    // CTA de la navbar + botón flotante + una por red.
-    expect(pending).toHaveLength(2 + SOCIAL_COUNT)
+    // CTA de la navbar + botón flotante + una por red + los enlaces pendientes de la Sala de prensa.
+    expect(PRESS_PENDING_LINKS).toBeGreaterThan(0)
+    expect(pending).toHaveLength(2 + SOCIAL_COUNT + PRESS_PENDING_LINKS)
     for (const element of pending) {
       expect(element).toHaveAttribute('title', ui.pending)
       expect(element).toHaveAttribute('role', 'link')

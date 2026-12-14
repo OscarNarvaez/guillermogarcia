@@ -229,8 +229,9 @@ describe('T-11 · App completa con reduced-motion', () => {
 
   it('precondición: el HTML del servidor tiene entradas pendientes (subtítulo, resumen y tarjetas)', () => {
     const html = renderToString(<App />)
-    // Subtítulo del hero (SplitText) + resumen de Quién soy + 6 tarjetas de Propuestas (AnimatedContent).
-    expect(html.match(/data-anim-pending=""/g)).toHaveLength(1 + 1 + 6)
+    // Subtítulo del hero (SplitText) + resumen de Quién soy + 6 tarjetas de Propuestas + bloque de Cómo votar
+    // + carrusel de la Sala de prensa (AnimatedContent).
+    expect(html.match(/data-anim-pending=""/g)).toHaveLength(1 + 1 + 6 + 1 + 1)
   })
 
   it('montada con reduced-motion: ningún data-anim-pending, sin Aurora y el carrusel quieto', async () => {

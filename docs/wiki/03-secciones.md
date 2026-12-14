@@ -27,7 +27,7 @@ Cada sección usa `scroll-margin-top` igual a la altura de la navbar.
 | Quién soy: título en imagen, carrusel con autoavance de 7 s, flechas, puntos, teclado, resumen en caja | Igual. Carrusel propio con scroll-snap **y botón de pausa/reproducción** (WCAG 2.2.2). Resumen con **AnimatedContent** |
 | Propuestas: una imagen | Rejilla de 6 ejes (icono, título y texto) con **SpotlightCard** y entrada escalonada (**AnimatedContent**) |
 | ¿Cómo votar?: tarjetón + video dentro de un marco de teléfono, cargado en diferido | Igual, con marcadores de tarjetón y video |
-| Sala de prensa: carrusel de 1/2/3 tarjetas por vista con embeds de YouTube/Facebook y enlace a nota | Igual. Los embeds usan **fachada de clic para cargar** |
+| Sala de prensa: carrusel de 1/2/3 tarjetas por vista con embeds de YouTube/Facebook (iframes diferidos, `index.html:303-394`; Facebook en `index.html:308-317`) y enlace a nota | Igual para el carrusel y para YouTube, que usa una **fachada de clic para cargar**. **Desviación consciente para Facebook:** no se incrusta (ni iframe diferido ni fachada): **imagen propia + enlace externo**, sin SDK ni iframe. El video de Facebook se ve **en Facebook**, en otra pestaña, no en el sitio. Motivo: privacidad (el plugin de Facebook pone cookies de terceros y no tiene un modo sin cookies, a diferencia de `youtube-nocookie.com`) y rendimiento. Decisión de la orquestación (sesión principal), pendiente de confirmación del cliente |
 | Footer: marca + navegación + redes + crédito "Diseñado por: ZOKY" | Igual, alimentado desde `site.ts`. Redes con la paleta (ver 01) |
 | WhatsApp flotante con etiqueta "CONTACTANOS" flotando en bucle (`styles.css:1203-1233`) | Igual, con la etiqueta "CONTÁCTANOS" (con tilde, ortografía correcta), que entra una sola vez sin flotar en bucle |
 | Página de voluntarios | **Fuera de la v1** |
@@ -49,20 +49,45 @@ Cada sección usa `scroll-margin-top` igual a la altura de la navbar.
   aparte (`aria-live="polite"`, «Diapositiva N de M: rótulo», textos en `src/content/ui.ts`). El autoavance no anuncia, para no
   repetir un aviso cada 7 s (APG «Carousel»).
   Con reduced-motion no avanza solo.
-- Flechas ‹ ›, puntos (`aria-current`), `←`/`→` con el carrusel enfocado.
+- Flechas ‹ ›, puntos (`aria-current`), `←`/`→` con el carrusel enfocado. Sin JS no se muestran (ni el botón de pausa).
 - `aria-roledescription="carrusel"` en el contenedor y `aria-roledescription="diapositiva"` en cada slide, con su etiqueta "N de M".
 
 ### Propuestas
 - 6 tarjetas: icono SVG en línea, título y texto breve. Rejilla de 1 columna en móvil, 2 en tablet y 3 en escritorio.
 
 ### ¿Cómo votar?
-- Imagen del tarjetón (marcador) + teléfono con video. El `<video>` no descarga nada hasta acercarse a la pantalla
-  (`preload="none"` + IntersectionObserver, como en Gustavo, `index.html:660-716`).
+- Contenido en `src/content/comoVotar.ts`: entradilla, tarjetón (`MediaImage`, marcador 16:9 `PlaceholderMedia` mientras sea `null`)
+  y video (`MediaVideo`: MP4, póster, medidas, título, subtítulos WebVTT y `autoplay`).
+- Imagen del tarjetón con borde `gold` + teléfono (carcasa `ggr-950`, como `.phone-frame` de Gustavo, `styles.css:722-780`) con el
+  video. Móvil: teléfono centrado bajo el tarjetón, montado sobre su borde; desde `md`, a la izquierda y superpuesto.
+- El `<video>` (`ui/LazyVideo`) no descarga nada hasta acercarse a la pantalla: el HTML inicial no lleva ni póster ni fuente
+  (`preload="none"`). A menos de 300 px de la vista (IntersectionObserver, como en Gustavo, `index.html:660-716`) se asigna el
+  **póster**, también con `saveData` o reduced-motion (es una imagen), y, sin esas preferencias, la fuente, que no se descarga hasta
+  reproducir. Con `saveData` o reduced-motion, el video solo se carga cuando el usuario pulsa «Reproducir el video» (05, regla 4).
+  Mientras llega el póster, el hueco tiene su proporción (`aspect-ratio`) y el fondo `ggr-950`: sin CLS. A diferencia de Gustavo,
+  que pide el póster al cargar la página (`index.html:293-295`), porque el atributo `poster` no admite carga diferida.
+- Mientras `video` sea `null` se aplica la política de pendientes (02, I-14): en producción no se publica el teléfono; en desarrollo
+  se ve con «Pendiente».
 
 ### Sala de prensa
-- Tipos de tarjeta, todos con fecha, título y resumen:
-  - `youtube`: id del video. Miniatura de `i.ytimg.com` con `loading="lazy"`; el iframe es de `youtube-nocookie.com`.
-  - `facebook`: URL + **imagen propia obligatoria** (Facebook no ofrece miniatura pública).
-  - `link`: URL de la nota + imagen.
-- 1 tarjeta por vista en móvil, 2 en tablet y 3 en escritorio. Botones ‹ › desactivados en los extremos.
-- YouTube y Facebook: miniatura + botón de play; el `<iframe>` se crea **solo** al hacer clic.
+- Contenido en `src/content/prensa.ts`. Tipos de tarjeta (`<article>`), todos con fecha (`<time>`, «21 ene 2026»), título `<h3>` y resumen:
+  - `youtube`: id del video. Miniatura propia o, si no hay, la de `i.ytimg.com` con `loading="lazy"`; botón «Reproducir el video» y
+    el `<iframe>` de `youtube-nocookie.com` se crea **solo** al hacer clic (`ui/EmbedFacade`).
+  - `facebook`: URL + **imagen propia obligatoria** (Facebook no ofrece miniatura pública; lo exige el tipo `FacebookPressItem` y lo
+    comprueba `fase4-sections.test`). **Sin SDK ni iframe de Facebook** (desviación consciente, ver «Equivalencias»): la tarjeta
+    enlaza a la publicación («Ver en Facebook», pestaña nueva) y el video se ve en Facebook. Así no hay cookies ni scripts de
+    Facebook en el sitio. Mientras falte la imagen, su marcador es de **imagen**, sin ▶ ni «Video próximamente»: el video no se
+    reproduce en el sitio.
+  - `link`: URL de la nota + imagen («Leer la nota», pestaña nueva).
+  - Con el id o la URL en `null`: en producción no se publica el botón ni el enlace; en desarrollo, desactivados con «Pendiente» (I-14).
+    Sin imagen: marcador 16:9.
+- Carrusel (`ui/Carousel`, variante `cards`): 1 tarjeta por vista por debajo de 720 px, 2 hasta 1079 px y 3 desde 1080 px (los
+  cortes de Gustavo, `index.html:622`). Botones ‹ › («Noticias anteriores/siguientes») debajo del riel, **desactivados en los
+  extremos** (sin bucle); si la flecha que se desactiva tenía el foco, este pasa a la otra. Sin autoavance ni puntos (como Gustavo).
+  `←`/`→` con el foco dentro, `aria-roledescription` y anuncio de los cambios del usuario, como en Quién soy. `←`/`→` siguen la
+  misma ruta que las flechas: si la flecha enfocada se desactiva, el foco pasa a la otra. Con el foco en un enlace o un botón de una
+  tarjeta (o de una diapositiva de Quién soy), el foco pasa primero al riel («Diapositivas», enfocable) y luego se desplaza, para
+  que el elemento enfocado nunca quede fuera de la vista (WCAG 2.4.11).
+- Sin JS, los controles de los carruseles y los botones de reproducir no se muestran (`data-requires-js`): no funcionarían. Las
+  tarjetas y diapositivas siguen visibles, y los rieles muestran su barra de desplazamiento para llegar con el ratón a las que no
+  caben (en los dos carruseles).

@@ -42,7 +42,7 @@ export function Hero() {
         />
         <a
           href={hero.cta.href}
-          className="mt-8 inline-flex items-center gap-3 rounded-full bg-ggr-900 px-7 py-4 font-display text-sm font-extrabold tracking-wider uppercase shadow-[0_14px_30px_-12px_color-mix(in_oklab,var(--color-ggr-950)_70%,transparent)] transition-colors duration-200 ease-out hover:bg-ggr-950 md:mt-10 md:text-base"
+          className="mt-8 inline-flex items-center gap-3 rounded-full bg-ggr-900 px-7 py-4 font-display text-sm font-extrabold tracking-wider uppercase shadow-[0_14px_30px_-12px_color-mix(in_oklab,var(--color-ggr-950)_70%,transparent)] transition-ui duration-200 ease-out hover:bg-ggr-950 md:mt-10 md:text-base"
         >
           <ShinyText
             text={hero.cta.label}
@@ -58,7 +58,7 @@ export function Hero() {
       <a
         href={hero.next.href}
         aria-label={`${ui.goTo} ${hero.next.label}`}
-        className="absolute bottom-6 left-1/2 grid size-11 -translate-x-1/2 place-items-center rounded-full border border-ggr-900/25 bg-cream/60 text-ggr-900 transition-colors duration-200 ease-out hover:border-ggr-900/60 hover:bg-cream"
+        className="absolute bottom-6 left-1/2 grid size-11 -translate-x-1/2 place-items-center rounded-full border border-ggr-900/25 bg-cream/60 text-ggr-900 transition-ui duration-200 ease-out hover:border-ggr-900/60 hover:bg-cream"
       >
         <ChevronIcon direction="down" className="size-5" />
       </a>
