@@ -67,5 +67,8 @@ El canvas tiene `aria-hidden="true"` y `pointer-events: none`.
 
 | Componente | Adaptación | Motivo | Estado |
 |---|---|---|---|
-| SplitText | Sustituir el `visibility: hidden` inicial por `data-anim-pending` y quitarlo al iniciar la animación | Regla 7 (el subtítulo del hero no puede salir oculto sin JS) | Pendiente (Fase 2) |
-| AnimatedContent | Sustituir la clase `invisible` inicial por `data-anim-pending` y quitarlo al iniciar la animación | Regla 7 y regla 1 de 05 | Pendiente (Fase 2) |
+| SplitText | Sustituir el `visibility: hidden` inicial por `data-anim-pending` y quitarlo al iniciar la animación. Además, con reduced-motion se retira **antes** de esperar a las fuentes (`document.fonts`), no después | Regla 7 (el subtítulo del hero no puede salir oculto sin JS) y regla 5 ("de inmediato") | Hecha (Fase 2): 2 marcas `// ADAPTACIÓN GGR:`; T-11 y `reactbits-ssr.test.tsx` |
+| AnimatedContent | Sustituir la clase `invisible` inicial por `data-anim-pending` y quitarlo al iniciar la animación (donde el original hacía `gsap.set(el, { visibility: 'visible' })`, justo antes de que GSAP aplique el estado inicial) y, con reduced-motion, de inmediato | Regla 7 y regla 1 de 05 | Hecha (Fase 2): 2 marcas `// ADAPTACIÓN GGR:`; T-11 y `reactbits-ssr.test.tsx` |
+| ShinyText, ClickSpark | Ninguna: la versión actual del registro (TS-TW) ya acepta `disabled` (regla 5), y los dos solo tocan `window`/`document` dentro de efectos (seguros en SSR) | — | No requiere adaptación (Fase 2). ClickSpark lo recibe en la navbar; ShinyText, en la Fase 3 |
+| Aurora | Ninguna por ahora: solo usa el DOM dentro de efectos | — | Sin adaptación (Fase 2). El montaje diferido y condicionado es del componente que la carga (Fase 3) |
+| SpotlightCard | Sus 3 capas decorativas (haz de luz) usan la clase `opacity-0` en reposo, que D-7 prohíbe. Se sustituye por un estado de opacidad que no use esa clase (por ejemplo, `opacity` controlada por una variable CSS o el atributo `data-spotlight-idle`), con `aria-hidden` en esas capas | D-7 (las capas son decorativas y vacías, no contenido) | Pendiente (Fase 3) |

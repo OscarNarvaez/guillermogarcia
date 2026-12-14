@@ -16,6 +16,11 @@ export interface SiteConfig {
   readonly office: string
   readonly electionYear: number
   /**
+   * Año del copyright del footer. Es una constante a propósito: `new Date()` en el render daría un valor
+   * distinto en el prerender y en el navegador (error de hidratación, I-12) y cambiaría solo cada enero.
+   */
+  readonly copyrightYear: number
+  /**
    * Dominio propio, sin protocolo ni barra final (p. ej. `"ejemplo.co"`). Con valor, el build genera
    * `CNAME` y todas las URL absolutas lo usan; mientras sea `null` se usa `fallbackUrl`.
    */
@@ -23,7 +28,10 @@ export interface SiteConfig {
   /** URL pública mientras no haya dominio (GitHub Pages). Es un valor definido, no un marcador. */
   readonly fallbackUrl: string
   readonly whatsapp: {
-    /** Número internacional solo con dígitos, sin `+` (p. ej. `"57300…"`). */
+    /**
+     * Número internacional con indicativo de país (Colombia: 57 + 10 dígitos, p. ej. `"573001234567"`).
+     * src/lib/whatsapp.ts lo sanea y hace fallar el build si falta el indicativo.
+     */
     readonly number: string | null
     /** Mensaje con el que se abre la conversación. */
     readonly message: string
@@ -55,6 +63,19 @@ export interface SiteConfig {
     /** Anchos generados por scripts/optimize-images.mjs, de menor a mayor. */
     readonly widths: readonly number[]
   }
+  /**
+   * Monograma "GGR" de la navbar (mismo recorte que el favicon, fondo transparente), en public/img/brand/
+   * (generado por `pnpm images`). Es decorativo dentro del botón "Ir al inicio", que lleva su propio nombre.
+   */
+  readonly monogram: {
+    /** Medidas del recorte (proporción ≈ 3,31:1). */
+    readonly width: number
+    readonly height: number
+    /** Prefijo de los archivos: `<basePath>-<ancho>.<avif|webp>`. */
+    readonly basePath: string
+    /** Anchos generados por scripts/optimize-images.mjs (DPR 1 y 2 para 48 px de alto), de menor a mayor. */
+    readonly widths: readonly number[]
+  }
   /** Crédito del desarrollo en el footer (el mismo que en el sitio de Gustavo). */
   readonly credits: {
     readonly label: string
@@ -73,6 +94,7 @@ export const site: SiteConfig = {
   slogan,
   office,
   electionYear,
+  copyrightYear: 2026,
   domain: null,
   fallbackUrl: 'https://oscarnarvaez.github.io/guillermogarcia/',
   whatsapp: {
@@ -105,6 +127,12 @@ export const site: SiteConfig = {
     height: 774,
     basePath: 'img/brand/logo',
     widths: [480, 720, 960, 1440],
+  },
+  monogram: {
+    width: 1431,
+    height: 432,
+    basePath: 'img/brand/monogram',
+    widths: [160, 320],
   },
   credits: {
     label: 'ZOKY',

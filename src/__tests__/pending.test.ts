@@ -1,6 +1,5 @@
 // T-14 (I-14): los valores null de site.ts no se publican en producción; en desarrollo se ven como "Pendiente".
 import { describe, expect, it, vi } from 'vitest'
-import { site } from '@/config/site'
 import { pendingLinkProps, resolvePending } from '@/lib/pending'
 
 describe('T-14 · resolvePending', () => {
@@ -48,12 +47,5 @@ describe('T-14 · pendingLinkProps', () => {
     expect(pendingLinkProps('https://ejemplo.co', false)).toEqual({ href: 'https://ejemplo.co' })
   })
 
-  it('site.ts en producción: WhatsApp y redes con null no generan enlaces', () => {
-    const links = [site.whatsapp.number, ...Object.values(site.social)]
-    for (const value of links) {
-      const props = pendingLinkProps(value, false)
-      if (value === null) expect(props).toBeNull()
-      else expect(props).toEqual({ href: value })
-    }
-  })
+  // La comprobación sobre site.ts en producción vive en pending-app.test.tsx, que renderiza <App/> (O-5).
 })

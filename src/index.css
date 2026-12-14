@@ -110,6 +110,38 @@
   }
 }
 
+/*
+ * Entradas de interfaz solo con CSS (04-animaciones: `transform` y `opacity`, ≤ 800 ms, una sola vez y
+ * `ease-out`). Con reduced-motion, el respaldo global de abajo las deja en 0,01 ms.
+ * - Overlay del menú móvil: se renderiza solo al abrirse (nunca está en el HTML inicial), así que no
+ *   infringe la regla 7 de 04 ni D-7.
+ * - Etiqueta "CONTÁCTANOS" del botón de WhatsApp: entra una vez, sin retraso ni relleno previo, así que
+ *   termina visible también sin JS (Gustavo la hacía flotar en bucle; aquí no).
+ */
+@keyframes nav-overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes whatsapp-label-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@layer components {
+  .nav-overlay-enter {
+    animation: nav-overlay-in 250ms ease-out;
+  }
+
+  .whatsapp-label-enter {
+    animation: whatsapp-label-in 500ms ease-out;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;

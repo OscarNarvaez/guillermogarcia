@@ -5,9 +5,13 @@
 // - JS inicial (gzip): scripts de index.html (con `src` y en línea, salvo JSON-LD) + `modulepreload`.
 // - CSS total (gzip): todos los .css de dist/.
 // - Fragmento de Aurora (gzip): chunks .js cuyo nombre contiene "Aurora"; si no hay, "n.a." (solo si
-//   tampoco existe el componente: ver D-8).
+//   ningún archivo de src/ la importa: ver D-8).
+// - Avisos de licencia (02-arquitectura, «Licencias de terceros»): al menos un comentario legal
+//   (`@license`, `@preserve` o `/*!`) en los .js de dist/assets/; si no hay ninguno, falla.
 // - Logo del hero: tamaño en disco de logo-<ancho>.{avif,webp} (formatos ya comprimidos: no se sirven
 //   con gzip). 480 ≤ 40 KB, 720 ≤ 50 KB, 960 y 1440 ≤ 80 KB. Un logo-<ancho> sin presupuesto es un error.
+// - Monograma "GGR" de la navbar: monogram-<ancho>.{avif,webp} ≤ 12 KB cada variante; deben existir los
+//   anchos de MONOGRAM_WIDTHS y un monogram-<ancho> que no esté en la lista es un error.
 // - Otras imágenes: ≤ 200 KB y formato permitido (AVIF/WebP; PNG solo favicons; JPEG solo og-image.jpg).
 // - Fuentes: solo woff2, ≤ 2 familias, cada una con su archivo latino (el único que se descarga).
 // 1 KB = 1000 B (más estricto que 1024).
@@ -20,18 +24,21 @@
 // D-8 · Build utilizable (I-12, I-17, `base` de 02-arquitectura, I-13): dist/index.html está
 // prerenderizado (`#root` contiene elementos y no quedan marcadores), tiene exactamente un `<h1>`, ningún
 // `src`/`href`/`srcset`/`imagesrcset`/`poster` empieza por `/` (rompería GitHub Pages bajo
-// `/guillermogarcia/`) y, si existe src/components/reactbits/Aurora.tsx, el fragmento de Aurora existe.
+// `/guillermogarcia/`) y, si algún archivo de src/ fuera de components/reactbits/ (y fuera de las pruebas,
+// que no van al bundle) importa Aurora, el fragmento de Aurora existe y se mide. Las importaciones se
+// detectan con un análisis simple del texto (`from '…/Aurora'` e `import('…/Aurora')`, sin comentarios).
 
-import { existsSync } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
-const AURORA_SOURCE = fileURLToPath(
-  new URL('../src/components/reactbits/Aurora.tsx', import.meta.url),
-)
+const SRC = fileURLToPath(new URL('../src/', import.meta.url))
+/** Carpetas de src/ que no cuentan como «importadores» de Aurora (D-8): React Bits y pruebas. */
+const AURORA_IGNORED = /^(?:components\/reactbits|__tests__|test)\/|\.test\.[jt]sx?$/
+/** Comentario legal que conserva el build (02-arquitectura). */
+const LEGAL_COMMENT = /@license\b|@preserve\b|\/\*!/g
 const KB = 1000
 
 const LIMITS = {
@@ -50,6 +57,10 @@ const LOGO_BUDGETS = [
   { width: 1440, limit: 80 * KB, use: 'escritorio' },
 ]
 const LOGO_FORMATS = ['avif', 'webp']
+
+/** Monograma de la navbar (05-rendimiento.md): ≤ 12 KB por variante. Debe cubrir `site.monogram.widths`. */
+const MONOGRAM_WIDTHS = [160, 320]
+const MONOGRAM_LIMIT = 12 * KB
 
 /** Marcadores de index.html que prerender.mjs sustituye. */
 const MARKERS = ['<!--app-head-->', '<!--app-html-->']
@@ -168,31 +179,82 @@ async function checkCss(files) {
   addSize(`CSS total (gzip, ${css.length} archivo(s))`, total, LIMITS.css)
 }
 
+/**
+ * Archivos de src/ (fuera de React Bits y de las pruebas) que importan Aurora, de forma estática o
+ * diferida. Análisis de texto: se quitan los comentarios y se buscan especificadores que acaben en
+ * `/Aurora` (con o sin extensión).
+ * @returns {Promise<string[]>}
+ */
+async function auroraImporters() {
+  const entries = await readdir(SRC, { withFileTypes: true, recursive: true })
+  /** @type {string[]} */
+  const importers = []
+  for (const entry of entries) {
+    if (!entry.isFile() || !/\.[jt]sx?$/.test(entry.name)) continue
+    const full = path.join(entry.parentPath, entry.name)
+    const relative = path.relative(SRC, full).split(path.sep).join('/')
+    if (AURORA_IGNORED.test(relative)) continue
+    const code = (await readFile(full, 'utf8'))
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '')
+    const specifiers = code.matchAll(
+      /\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|\bimport\s*['"]([^'"]+)['"]/g,
+    )
+    for (const match of specifiers) {
+      const specifier = match[1] ?? match[2] ?? match[3] ?? ''
+      if (/(?:^|\/)Aurora(?:\.[jt]sx?)?$/.test(specifier)) {
+        importers.push(`src/${relative}`)
+        break
+      }
+    }
+  }
+  return importers
+}
+
 /** @param {string[]} files */
 async function checkAurora(files) {
   const chunks = files.filter((file) => /aurora/i.test(path.basename(file)) && file.endsWith('.js'))
-  const hasComponent = existsSync(AURORA_SOURCE)
+  const importers = await auroraImporters()
+  const required = importers.length > 0
   structure.push({
     label: 'Fragmento de Aurora',
-    ok: !hasComponent || chunks.length > 0,
-    detail: hasComponent
+    ok: !required || chunks.length > 0,
+    detail: required
       ? chunks.length > 0
         ? `${chunks.length} archivo(s)`
-        : 'falta (Aurora.tsx existe)'
-      : 'sin Aurora.tsx',
+        : `falta (la importa ${importers.join(', ')})`
+      : 'n.a. (nadie la importa)',
   })
   if (chunks.length === 0) {
     rows.push({
       label: 'Fragmento de Aurora (gzip)',
-      value: hasComponent ? 'falta' : 'n.a.',
+      value: required ? 'falta' : 'n.a.',
       limit: `≤ ${kb(LIMITS.aurora)}`,
-      ok: !hasComponent,
+      ok: !required,
     })
     return
   }
   let total = 0
   for (const file of chunks) total += gzipSize(await readFile(path.join(DIST, file)))
   addSize(`Fragmento de Aurora (gzip, ${chunks.length} archivo(s))`, total, LIMITS.aurora)
+}
+
+/**
+ * Avisos de licencia de las dependencias conservados en el JS de cliente (02-arquitectura).
+ * @param {string[]} files
+ */
+async function checkLicenses(files) {
+  const scripts = files.filter((file) => file.startsWith('assets/') && file.endsWith('.js'))
+  let notices = 0
+  for (const file of scripts) {
+    notices += [...(await readFile(path.join(DIST, file), 'utf8')).matchAll(LEGAL_COMMENT)].length
+  }
+  rows.push({
+    label: `Avisos de licencia (${scripts.length} .js en assets/)`,
+    value: `${notices} aviso(s)`,
+    limit: '≥ 1',
+    ok: notices > 0,
+  })
 }
 
 /** @param {string[]} files */
@@ -217,6 +279,28 @@ async function checkLogo(files) {
   }
 }
 
+/** @param {string[]} files */
+async function checkMonogram(files) {
+  for (const width of MONOGRAM_WIDTHS) {
+    for (const format of LOGO_FORMATS) {
+      const file = `img/brand/monogram-${width}.${format}`
+      const label = `Monograma ${width} (navbar): ${path.basename(file)}`
+      try {
+        const { size } = await stat(path.join(DIST, file))
+        addSize(label, size, MONOGRAM_LIMIT)
+      } catch {
+        rows.push({ label, value: 'falta', limit: `≤ ${kb(MONOGRAM_LIMIT)}`, ok: false })
+      }
+    }
+  }
+  const budgeted = new Set(MONOGRAM_WIDTHS)
+  for (const file of files) {
+    const match = /^img\/brand\/monogram-(\d+)\./.exec(file)
+    if (match && !budgeted.has(Number(match[1])))
+      errors.push(`${file} no tiene presupuesto en 05-rendimiento.md (ni en check-size.mjs)`)
+  }
+}
+
 /** @param {string} file */
 function allowedImageFormat(file) {
   const name = path.basename(file)
@@ -231,7 +315,7 @@ async function checkOtherImages(files) {
   const images = files.filter(
     (file) =>
       /\.(avif|webp|png|jpe?g|gif|svg|bmp|tiff?)$/i.test(file) &&
-      !/^img\/brand\/logo-\d+\./.test(file),
+      !/^img\/brand\/(?:logo|monogram)-\d+\./.test(file),
   )
   let largest = { file: '—', size: 0 }
   for (const file of images) {
@@ -371,7 +455,9 @@ const files = await listFiles(DIST)
 await checkInitialJs(html)
 await checkCss(files)
 await checkAurora(files)
+await checkLicenses(files)
 await checkLogo(files)
+await checkMonogram(files)
 await checkOtherImages(files)
 checkFonts(files)
 const visibility = checkInitialVisibility(html)

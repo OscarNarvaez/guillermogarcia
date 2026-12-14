@@ -12,3 +12,7 @@ assets-src
 # Documentación gobernada por el flujo de agentes (wiki, reportes, agentes): no se reformatea en bloque
 *.md
 .claude
+
+# Código de terceros (React Bits): se mantiene idéntico al registro salvo las adaptaciones `// ADAPTACIÓN GGR:`
+# (I-9); reformatearlo convertiría cada actualización en un diff ilegible.
+src/components/reactbits

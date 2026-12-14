@@ -60,7 +60,7 @@ Se deben ir añadiendo a medida que existan las piezas que comprueban. Una vez c
 |---|---|---|
 | D-5 | Presupuestos de peso de [05-rendimiento.md](05-rendimiento.md) | I-13 |
 | D-7 | `dist/index.html` no contiene las clases `invisible` ni `opacity-0`, ni `visibility: hidden` / `visibility:hidden`, ni `opacity: 0` / `opacity:0` en estilos en línea; el único estado oculto permitido es el atributo `data-anim-pending`. Tampoco contiene ningún `<iframe` | Regla 7 de 04, regla 5 de 05 |
-| D-8 | `dist/index.html` está prerenderizado (`#root` contiene elementos), tiene **exactamente un** `<h1>` y ningún `src`/`href`/`srcset` empieza por `/` (rompería GitHub Pages bajo `/guillermogarcia/`); si existe `src/components/reactbits/Aurora.tsx`, el fragmento de Aurora existe y se mide (no puede salir n.a. en silencio) | I-12, I-17, 02 (`base`), I-13 |
+| D-8 | `dist/index.html` está prerenderizado (`#root` contiene elementos), tiene **exactamente un** `<h1>` y ningún `src`/`href`/`srcset` empieza por `/` (rompería GitHub Pages bajo `/guillermogarcia/`); si algún archivo de `src/` **fuera** de `components/reactbits/` importa Aurora, el fragmento de Aurora existe y se mide (no puede salir n.a. en silencio). Se prohíben las entradas artificiales en `vite.config.ts` para forzar chunks | I-12, I-17, 02 (`base`), I-13 |
 
 ## Revisión manual obligatoria (antes del cierre de la Fase 6 y de cada pase a producción)
 

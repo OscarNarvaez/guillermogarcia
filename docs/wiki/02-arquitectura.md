@@ -12,7 +12,7 @@
 | Tests | **Vitest** + Testing Library + jsdom | |
 | Calidad | ESLint (flat config) + `eslint-plugin-jsx-a11y` + `eslint-plugin-react` (para `react/jsx-no-literals`) + Prettier | |
 | Gestor | **pnpm 12** (`packageManager: pnpm@12.x` en `package.json`) | Regla global del cliente |
-| Node | **26** (`.nvmrc`), `engines.node >= 22.13` (mínimo que exigen las dependencias) | LTS vigente |
+| Node | **26** (`.nvmrc`), `engines.node`: `^22.22.2 || ^24.15.0 || >=26` (mínimo real que exigen jsdom, lighthouse y undici) | LTS vigente |
 
 ## Carpetas
 
@@ -99,6 +99,11 @@ el atributo `data-hydrated`. `entry-client.tsx` pone ese atributo al empezar a h
 
 **CSP futura:** si se añade una Content-Security-Policy, el script en línea se admitirá por **hash** (`sha256-…`), calculado en el build
 (`scripts/prerender.mjs`), porque cualquier cambio de espacios o comentarios lo invalida. Nunca con `unsafe-inline`.
+
+### Licencias de terceros
+
+El build de cliente **conserva** los comentarios `@license`/`@preserve` de las dependencias (React MIT, GSAP Standard License, que exige
+no quitar sus avisos). Lo comprueba D-5 (debe haber al menos un aviso de licencia en `dist/assets`).
 
 ## Despliegue
 

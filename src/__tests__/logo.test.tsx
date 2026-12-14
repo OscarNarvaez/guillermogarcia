@@ -1,5 +1,7 @@
 // T-4 (I-4) y docs/wiki/05-rendimiento.md (reglas 2 y 3): imágenes con alt/width/height; logo LCP sin lazy
 // y precargado con los mismos `imagesrcset`/`imagesizes` que usa el <picture>.
+import { existsSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import indexHtml from '../../index.html?raw'
@@ -31,6 +33,43 @@ describe('T-4 · imágenes', () => {
     expect(logo).toHaveAttribute('height', '774')
     expect(logo).toHaveAttribute('fetchpriority', 'high')
     expect(logo).not.toHaveAttribute('loading', 'lazy')
+  })
+})
+
+describe('monograma de la navbar (01-marca, 05-rendimiento)', () => {
+  it('está en el primer pantallazo: sin lazy, con width/height de la proporción del recorte y alt vacío', () => {
+    const { container } = render(<App />)
+    const img = container.querySelector('header button picture img')
+    expect(img).not.toBeNull()
+    expect(img).toHaveAttribute('alt', '')
+    expect(img).toHaveAttribute('width', String(site.monogram.width))
+    expect(img).toHaveAttribute('height', String(site.monogram.height))
+    expect(img).not.toHaveAttribute('loading', 'lazy')
+    expect(img?.closest('button')).toHaveAccessibleName(new RegExp(site.name))
+  })
+
+  it('usa monogram-*.{avif,webp} (no el logo completo), con los anchos de site.ts', () => {
+    const { container } = render(<App />)
+    const picture = container.querySelector('header button picture')
+    for (const format of ['avif', 'webp']) {
+      const srcset = picture
+        ?.querySelector(`source[type="image/${format}"]`)
+        ?.getAttribute('srcset')
+      expect(normalizeSrcSet(srcset ?? null)).toEqual(
+        site.monogram.widths.map((width) => `img/brand/monogram-${width}.${format} ${width}w`),
+      )
+    }
+    expect(site.monogram.widths).toEqual([160, 320])
+  })
+
+  it('los archivos existen en public/ y respetan el presupuesto de 12 KB por variante', () => {
+    for (const width of site.monogram.widths) {
+      for (const format of ['avif', 'webp']) {
+        const file = resolve(process.cwd(), `public/${site.monogram.basePath}-${width}.${format}`)
+        expect(existsSync(file), file).toBe(true)
+        expect(statSync(file).size, file).toBeLessThanOrEqual(12_000)
+      }
+    }
   })
 })
 

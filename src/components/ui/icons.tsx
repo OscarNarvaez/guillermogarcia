@@ -1,0 +1,92 @@
+import type { SocialNetwork } from '@/config/site'
+
+/**
+ * Glifos SVG en línea (los mismos trazados que el sitio de Gustavo, `index.html:415-463, 480-483`).
+ * Usan `currentColor`: el color lo pone la clase de texto del contenedor, siempre de la paleta (01-marca).
+ * Son decorativos (`aria-hidden`): el nombre accesible lo da el texto del enlace o del botón.
+ */
+
+const SOCIAL_PATHS: Record<SocialNetwork, string> = {
+  facebook:
+    'M13.56 22v-8.2h2.76l.41-3.2h-3.17V8.55c0-.93.26-1.56 1.59-1.56h1.7V4.13c-.29-.04-1.3-.13-2.48-.13-2.45 0-4.13 1.5-4.13 4.25v2.35H7.5v3.2h2.74V22h3.32z',
+  x: 'M18.9 2h3.7l-8.1 9.2L24 22h-7.4l-5.8-7-6.1 7H1l8.7-9.9L0 2h7.6l5.2 6.3L18.9 2zm-1.3 17.8h2.1L6.4 4.1H4.2l13.4 15.7z',
+  tiktok:
+    'M14.5 3c.3 2.2 1.6 3.8 3.8 4v2.8a6.9 6.9 0 0 1-3.8-1.1v6.3a5.5 5.5 0 1 1-4.7-5.5v2.9a2.7 2.7 0 1 0 1.9 2.6V3h2.8z',
+  instagram:
+    'M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.5v-9A5.5 5.5 0 0 1 7.5 2zm0 2A3.5 3.5 0 0 0 4 7.5v9A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5v-9A3.5 3.5 0 0 0 16.5 4h-9zm10.25 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  youtube:
+    'M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2C2 9 2 12 2 12s0 3 .4 4.8a2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2C22 15 22 12 22 12s0-3-.4-4.8zM10 15.2V8.8L15.5 12 10 15.2z',
+  linktree:
+    'M11 2h2v6.2l2.9-2.9 1.4 1.4L14.4 9.6H20v2h-5.6l2.9 2.9-1.4 1.4-2.9-2.9V20h-2v-7l-2.9 2.9-1.4-1.4 2.9-2.9H4v-2h5.6L6.7 6.7l1.4-1.4L11 8.2V2z',
+}
+
+const WHATSAPP_PATH =
+  'M12.04 2C6.58 2 2.14 6.21 2.14 11.42c0 1.82.52 3.53 1.42 4.99L2 22l5.77-1.5a10.24 10.24 0 0 0 4.27.92c5.46 0 9.9-4.21 9.9-9.42C21.94 6.2 17.5 2 12.04 2zm0 17.07c-1.36 0-2.68-.35-3.86-1.02l-.28-.16-3.42.88.92-3.13-.18-.29a7.55 7.55 0 0 1-1.15-4.06c0-4.16 3.58-7.55 7.97-7.55 4.4 0 7.97 3.39 7.97 7.55 0 4.16-3.57 7.55-7.97 7.55zm4.37-5.64c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.55.12-.16.23-.63.77-.78.93-.14.15-.29.17-.53.06-.24-.12-1-.36-1.9-1.13-.7-.58-1.17-1.3-1.31-1.52-.14-.23-.02-.35.1-.47.1-.1.24-.26.36-.39.12-.13.16-.23.24-.38.08-.15.04-.29-.02-.41-.06-.12-.55-1.3-.76-1.78-.2-.48-.4-.41-.55-.42l-.47-.01c-.16 0-.41.06-.63.29-.22.23-.83.81-.83 1.98 0 1.16.85 2.28.97 2.44.12.16 1.67 2.66 4.06 3.63.57.24 1.02.38 1.37.49.57.18 1.09.15 1.5.09.46-.07 1.42-.58 1.62-1.13.2-.55.2-1.02.14-1.13-.06-.11-.22-.17-.46-.29z'
+
+interface IconProps {
+  className?: string
+}
+
+export function SocialIcon({ network, className }: IconProps & { network: SocialNetwork }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      <path d={SOCIAL_PATHS[network]} />
+    </svg>
+  )
+}
+
+export function WhatsAppIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      <path d={WHATSAPP_PATH} />
+    </svg>
+  )
+}
+
+/** ✕ del menú móvil (trazo, para que se vea igual en cualquier fuente). */
+export function CloseIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  )
+}
+
+/** Hamburguesa (tres líneas). */
+export function MenuIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  )
+}

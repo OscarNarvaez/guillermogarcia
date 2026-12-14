@@ -47,6 +47,18 @@ export default defineConfig([
     },
   },
   {
+    // Código de terceros (React Bits, 04-animaciones): solo cambia con adaptaciones registradas (I-9), así
+    // que no se reescribe para satisfacer reglas de estilo de React. Única excepción, acotada a esta carpeta:
+    // `react-hooks/refs` (regla pensada para React Compiler, que el proyecto no usa) marca el patrón
+    // "ref con el último valor" (`settingsRef.current = settings` durante el render), con el que estos
+    // componentes leen las props actuales desde bucles de requestAnimationFrame y listeners. Las reglas de
+    // jsx-a11y, `jsx-no-target-blank` y el resto de react-hooks siguen activas aquí.
+    files: ['src/components/reactbits/**/*.tsx'],
+    rules: {
+      'react-hooks/refs': 'off',
+    },
+  },
+  {
     files: ['scripts/**/*.mjs', 'src/test/**/*.mjs', '*.config.js'],
     extends: [js.configs.recommended],
     languageOptions: {

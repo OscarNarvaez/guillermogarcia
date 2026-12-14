@@ -64,7 +64,7 @@ Dentro de `src/index.css`, los hex solo pueden aparecer en el bloque `@theme`. F
 
 ## Tipografía
 
-Fuentes alojadas en el propio sitio con `@fontsource-variable` (sin Google Fonts) y solo el subconjunto latino.
+Fuentes alojadas en el propio sitio con `@fontsource-variable` (sin Google Fonts); el navegador solo descarga el subconjunto latino (ver 05).
 
 | Uso | Familia | Token | Pesos |
 |---|---|---|---|
@@ -81,7 +81,10 @@ Los títulos van en mayúsculas con `letter-spacing` leve, igual que el estilo d
 - El logo tiene letras verde oscuro, así que **siempre va sobre un fondo claro** (`cream` o blanco). Nunca sobre `ggr-950` o `ggr-900`.
   Por eso el hero y la navbar son claros, y la Aurora del hero se configura clara detrás del logo (ver 04).
 - No se recolorea, no se deforma (siempre `aspect-ratio` 1443/774) y no se recorta, salvo el monograma "GGR"
-  para el favicon, que genera el script.
+  (letras + paisaje, sin el texto inferior) para los favicons grandes (≥ 180 px) y para la navbar, que genera el script.
+  Los **favicons pequeños** (`favicon-32` y cualquiera ≤ 48 px) usan **solo la primera "G"** del monograma, centrada sobre `cream`,
+  porque a ese tamaño el monograma completo es ilegible (decisión del cliente). En la navbar se usa el
+  **monograma sobre fondo transparente** (`monogram-*`), no el logo completo: es más ligero y legible a ese tamaño, y el nombre completo ya está en el hero.
 
 ## WhatsApp y redes sociales
 

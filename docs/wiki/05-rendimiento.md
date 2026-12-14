@@ -13,6 +13,7 @@ y `pnpm lhci` (en CI y cuando el verificador lo pida).
 | Logo del hero `logo-480` (móviles con DPR 1) | **≤ 40 KB** |
 | Logo del hero `logo-720` (móviles con DPR ≈ 1,5–2, perfil móvil de Lighthouse) | **≤ 50 KB** |
 | Logo del hero `logo-960` y `logo-1440` (escritorio y pantallas densas) | **≤ 80 KB** |
+| Monograma "GGR" de la navbar (`monogram-*`, AVIF/WebP) | **≤ 12 KB** cada variante |
 | Cualquier otra imagen publicada | ≤ 200 KB, en AVIF/WebP. Excepciones de formato: PNG para favicons y JPEG para `og-image.jpg` (las vistas previas de WhatsApp y Facebook no admiten bien AVIF/WebP) |
 | Fuentes | `woff2` variables, ≤ 2 familias; el navegador solo **descarga** el subconjunto latino (`unicode-range`). Los archivos de otros subconjuntos que publica `@fontsource-variable` pueden estar en `dist/` aunque nunca se pidan |
 
