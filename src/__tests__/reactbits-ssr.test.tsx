@@ -1,7 +1,8 @@
 // @vitest-environment node
 // Los seis componentes de React Bits se pueden importar y renderizar en el servidor (I-12), como en
 // scripts/prerender.mjs: sin window ni document. Además, el HTML inicial de SplitText y AnimatedContent
-// marca su estado previo con data-anim-pending y no con visibility/opacity/clases ocultas (regla 7 de 04, D-7).
+// marca su estado previo con data-anim-pending y no con visibility/opacity/clases ocultas (regla 7 de 04, D-7),
+// y SpotlightCard marca sus capas decorativas en reposo con data-spotlight-idle (adaptación GGR, D-7).
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import AnimatedContent from '@/components/reactbits/AnimatedContent'
@@ -75,7 +76,18 @@ describe('React Bits en el servidor', () => {
     expect(hiddenInitialState(spark)).toEqual([])
   })
 
-  it('Aurora y SpotlightCard no fallan en el servidor (su adaptación visual es de la Fase 3)', () => {
+  it('SpotlightCard: capas del haz con data-spotlight-idle y aria-hidden, sin opacity-0 (adaptación GGR)', () => {
+    const html = renderToString(<SpotlightCard>Tarjeta</SpotlightCard>)
+    expect(html).toContain('Tarjeta')
+    expect(hiddenInitialState(html)).toEqual([])
+    const layers = [...html.matchAll(/<span\b[^>]*\sdata-spotlight-idle=""[^>]*>/g)].map(
+      (m) => m[0],
+    )
+    expect(layers).toHaveLength(3)
+    for (const layer of layers) expect(layer).toContain('aria-hidden="true"')
+  })
+
+  it('Aurora y SpotlightCard no fallan en el servidor', () => {
     expect(() =>
       renderToString(
         <Aurora

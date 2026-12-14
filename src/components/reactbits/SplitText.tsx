@@ -6,7 +6,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText as GSAPSplitText } from 'gsap/SplitText';
 import { useGSAP } from '@gsap/react';
 
-gsap.registerPlugin(ScrollTrigger, GSAPSplitText, useGSAP);
+// ADAPTACIÓN GGR: ScrollTrigger solo se registra si se usa (`trigger` distinto de 'load'): al registrarse arranca
+// un bucle requestAnimationFrame perpetuo aunque no haya disparadores (ver AnimatedContent).
+gsap.registerPlugin(GSAPSplitText, useGSAP);
 
 export type SplitTextEffect = 'rise' | 'fade' | 'blur' | 'flip' | 'pop' | 'skew' | 'wave';
 
@@ -374,6 +376,7 @@ const SplitText = ({
             busy = null;
           }
           if (revealed) return undefined;
+          if (trigger !== 'load') gsap.registerPlugin(ScrollTrigger);
           intro = reveal(true, {
             scrollTrigger:
               trigger === 'load'

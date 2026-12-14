@@ -45,6 +45,7 @@ type Settings = {
 };
 
 type Program = { program: WebGLProgram; uniforms: Record<string, WebGLUniformLocation | null> };
+type PendingProgram = { program: WebGLProgram; vertex: WebGLShader; fragment: WebGLShader };
 
 const MAX_STOPS = 5;
 const MAX_LAYERS = 3;
@@ -226,25 +227,37 @@ const unwrapHues = (stops: number[][]): number[][] => {
   });
 };
 
+// ADAPTACIÓN GGR: la compilación y el enlazado del shader se separan en dos pasos. `startLink` solo pide el
+// trabajo (sin consultar COMPILE_STATUS ni LINK_STATUS, que obligan al navegador a terminarlo en el hilo
+// principal: 200–250 ms medidos); `finishLink` consulta el resultado cuando el efecto sabe que ya está listo
+// (con KHR_parallel_shader_compile, en rAF; sin la extensión, de inmediato, como el original). Un fallo de
+// compilación también hace fallar el enlazado, así que basta con LINK_STATUS.
 const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
   const shader = gl.createShader(type);
   if (!shader) return null;
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
-  gl.deleteShader(shader);
-  return null;
+  return shader;
 };
 
-const link = (gl: WebGL2RenderingContext): Program | null => {
+const startLink = (gl: WebGL2RenderingContext): PendingProgram | null => {
   const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
   const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
   const program = gl.createProgram();
-  if (!vertex || !fragment || !program) return null;
+  if (!vertex || !fragment || !program) {
+    gl.deleteShader(vertex);
+    gl.deleteShader(fragment);
+    gl.deleteProgram(program);
+    return null;
+  }
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.bindAttribLocation(program, 0, 'aPosition');
   gl.linkProgram(program);
+  return { program, vertex, fragment };
+};
+
+const finishLink = (gl: WebGL2RenderingContext, { program, vertex, fragment }: PendingProgram): Program | null => {
   gl.deleteShader(vertex);
   gl.deleteShader(fragment);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
@@ -310,18 +323,24 @@ const Aurora = ({
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
+    // ADAPTACIÓN GGR: `failIfMajorPerformanceCaveat`: sin aceleración por hardware (sin GPU o con la GPU
+    // desactivada) el navegador no da el contexto y el canvas queda vacío (se ve el degradado de respaldo). Es
+    // el único contexto WebGL de la página: el montaje (useAuroraMount) ya no crea uno de prueba.
     const gl = canvas?.getContext('webgl2', {
       alpha: true,
       premultipliedAlpha: true,
       antialias: false,
       depth: false,
-      stencil: false
+      stencil: false,
+      failIfMajorPerformanceCaveat: true
     });
     if (!container || !canvas || !gl) return undefined;
 
-    const program = link(gl);
-    if (!program) return undefined;
-    const u = program.uniforms;
+    const pending = startLink(gl);
+    if (!pending) return undefined;
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+    let program: Program | null = null;
+    let linkRaf = 0;
 
     const buffer = gl.createBuffer();
     const vao = gl.createVertexArray();
@@ -365,6 +384,9 @@ const Aurora = ({
     let visible = true;
 
     const render = () => {
+      // ADAPTACIÓN GGR: no se dibuja hasta que el shader está enlazado (ver `finishLink`).
+      if (!program) return;
+      const u = program.uniforms;
       const s = settingsRef.current;
       unwrapHues(s.stops.map(value => toOklch(parse(value)))).forEach((stop, index) => palette.set(stop, index * 3));
       const reveal = state.reveal;
@@ -392,7 +414,7 @@ const Aurora = ({
 
     const frame = (now: number) => {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || !program) return;
       const s = settingsRef.current;
       const dt = last ? clamp((now - last) / 1000, 0.0005, 0.05) : 1 / 60;
       last = now;
@@ -481,6 +503,20 @@ const Aurora = ({
     document.addEventListener('visibilitychange', onVisibility);
     resize();
 
+    // ADAPTACIÓN GGR: con KHR_parallel_shader_compile se espera en rAF a COMPLETION_STATUS_KHR (no bloquea) y
+    // solo entonces se consulta LINK_STATUS y se empieza a dibujar.
+    const linkWhenReady = () => {
+      linkRaf = 0;
+      if (parallel && !gl.getProgramParameter(pending.program, parallel.COMPLETION_STATUS_KHR)) {
+        linkRaf = requestAnimationFrame(linkWhenReady);
+        return;
+      }
+      program = finishLink(gl, pending);
+      if (program) resize();
+    };
+    if (parallel) linkRaf = requestAnimationFrame(linkWhenReady);
+    else linkWhenReady();
+
     let lastDpr = settingsRef.current.dpr;
     wakeRef.current = () => {
       const s = settingsRef.current;
@@ -495,6 +531,13 @@ const Aurora = ({
 
     return () => {
       cancelAnimationFrame(raf);
+      // ADAPTACIÓN GGR: si se desmonta antes de terminar el enlazado, se liberan el programa y sus shaders.
+      if (linkRaf) {
+        cancelAnimationFrame(linkRaf);
+        gl.deleteShader(pending.vertex);
+        gl.deleteShader(pending.fragment);
+        gl.deleteProgram(pending.program);
+      }
       wakeRef.current = null;
       resizeObserver.disconnect();
       intersection.disconnect();
@@ -504,7 +547,7 @@ const Aurora = ({
       window.removeEventListener('pointercancel', onPointerUp);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
-      gl.deleteProgram(program.program);
+      if (program) gl.deleteProgram(program.program);
       gl.deleteBuffer(buffer);
       gl.deleteVertexArray(vao);
       if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();

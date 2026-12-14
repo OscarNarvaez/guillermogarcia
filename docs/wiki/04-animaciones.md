@@ -17,6 +17,21 @@ Fuente obligatoria de los componentes animados: **React Bits** (<https://reactbi
 Los **valores por defecto** de React Bits suelen superar estos máximos (por ejemplo, SplitText usa `duration` 1,25 s,
 AnimatedContent `distance` 100 y ShinyText `speed` 2). Por eso **todas** las props limitadas se pasan de forma explícita.
 
+### Carga diferida de GSAP
+
+SplitText y AnimatedContent son los únicos que dependen de `gsap` (unos 50 KB gzip). No van en el JS inicial: se piden con
+`import()` (`src/components/ui/motion-components.ts`) **después de hidratar** y **solo sin** `prefers-reduced-motion: reduce`
+(`src/hooks/useMotion.ts`). Los envoltorios `Reveal` (AnimatedContent) y `RevealText` (SplitText) de `src/components/ui/Reveal.tsx`
+renderizan, mientras tanto, el mismo contenido con `data-anim-pending` (regla 7): el HTML prerenderizado y el primer render del cliente
+son idénticos (I-12). Con reduced-motion, GSAP no se descarga y el contenido se muestra sin animación; si la carga falla, también, y
+si no termina en **2,5 s** (`MOTION_LOAD_TIMEOUT_MS`), igual: la red de seguridad de 4 s de `index.html` ya no cubre este fragmento,
+porque la hidratación ha empezado. Una vez mostrado así, el contenido no se vuelve a ocultar ni a animar aunque GSAP llegue después.
+Ni SplitText ni AnimatedContent registran ScrollTrigger al cargarse (al registrarse arranca un bucle `requestAnimationFrame`
+perpetuo): las entradas `once` usan IntersectionObserver (ver la tabla de adaptaciones).
+Los parámetros limitados de todos los componentes animados están en `src/lib/animation.ts`.
+`RevealText` anuncia el texto una sola vez, en un `<p class="sr-only">`, y deja la copia que parte SplitText dentro de un contenedor
+`aria-hidden`: GSAP pone `aria-label` en el elemento partido, y `aria-label` está prohibido en un `<p>` sin rol (axe `aria-prohibited-attr`).
+
 **Cualquier otro componente de React Bits, o cualquier otra librería de animación (`motion`, `framer-motion`, `three`, `ogl`, `lottie`…),
 requiere modificar esta página con aprobación del verificador.** GSAP es la única librería de animación; los plugins se importan
 solo cuando un componente de la lista los necesita.
@@ -48,12 +63,18 @@ solo cuando un componente de la lista los necesita.
 
 Se monta con `React.lazy` dentro de `requestIdleCallback` (o `setTimeout` como respaldo) **solo si se cumplen todas estas condiciones**:
 
-- el navegador soporta WebGL2;
+- el navegador soporta WebGL2 **acelerado por hardware**. El montaje solo comprueba que exista `WebGL2RenderingContext` (sin crear un
+  contexto de prueba: el primer contexto WebGL de la página es caro y Aurora tendría que crear después el suyo). Aurora pide su **único**
+  contexto con `failIfMajorPerformanceCaveat: true`: si el navegador solo puede renderizar por software (sin GPU o con la GPU
+  desactivada), lo niega, el canvas queda vacío y se sigue viendo el degradado;
 - no hay `prefers-reduced-motion: reduce`;
 - no está activo `navigator.connection.saveData`;
 - `navigator.hardwareConcurrency` es mayor que 4 (o no se conoce).
 
 Si alguna falla, se queda el **degradado CSS estático** con los colores de la paleta, que también es lo que se ve antes de montarla.
+También si el fragmento `Aurora-*.js` no carga (red, bloqueador o un despliegue nuevo que borró el hash que pide un `index-*.js` en
+caché) o si Aurora falla al montarse: el `import()` tiene `catch` y Aurora va dentro de un límite de errores propio
+(`ui/AuroraBackdrop.tsx`), así que el resto de la página nunca se desmonta.
 El canvas tiene `aria-hidden="true"` y `pointer-events: none`.
 
 ## Componentes de React Bits en el repo
@@ -69,6 +90,8 @@ El canvas tiene `aria-hidden="true"` y `pointer-events: none`.
 |---|---|---|---|
 | SplitText | Sustituir el `visibility: hidden` inicial por `data-anim-pending` y quitarlo al iniciar la animación. Además, con reduced-motion se retira **antes** de esperar a las fuentes (`document.fonts`), no después | Regla 7 (el subtítulo del hero no puede salir oculto sin JS) y regla 5 ("de inmediato") | Hecha (Fase 2): 2 marcas `// ADAPTACIÓN GGR:`; T-11 y `reactbits-ssr.test.tsx` |
 | AnimatedContent | Sustituir la clase `invisible` inicial por `data-anim-pending` y quitarlo al iniciar la animación (donde el original hacía `gsap.set(el, { visibility: 'visible' })`, justo antes de que GSAP aplique el estado inicial) y, con reduced-motion, de inmediato | Regla 7 y regla 1 de 05 | Hecha (Fase 2): 2 marcas `// ADAPTACIÓN GGR:`; T-11 y `reactbits-ssr.test.tsx` |
+| AnimatedContent | ScrollTrigger ya no se registra al importar el módulo (al registrarse arranca un bucle `requestAnimationFrame` perpetuo, `_rafBugFix`, aunque no haya disparadores). Las entradas `once` sin `scrub` usan un IntersectionObserver equivalente (`rootMargin` inferior de −`threshold`·100 %; también se reproducen si el bloque ya quedó por encima de la vista) que se desconecta al dispararse; ScrollTrigger solo se registra con `scrub` o `once={false}` | Regla 10 de 05 (preferir IntersectionObserver) y «mejor rendimiento» (C-8 del centinela de la Fase 3) | Hecha (Fase 3): 2 marcas `// ADAPTACIÓN GGR:` más (4 en total); `scroll-trigger.test.tsx` y comprobación en el navegador (0 llamadas a rAF de `motion-components` con la página quieta) |
+| SplitText | ScrollTrigger solo se registra si `trigger` no es `'load'` (el sitio usa `'load'`), por el mismo bucle perpetuo | Igual que la fila anterior (C-8) | Hecha (Fase 3): 1 marca `// ADAPTACIÓN GGR:` más (3 en total); `scroll-trigger.test.tsx` |
 | ShinyText, ClickSpark | Ninguna: la versión actual del registro (TS-TW) ya acepta `disabled` (regla 5), y los dos solo tocan `window`/`document` dentro de efectos (seguros en SSR) | — | No requiere adaptación (Fase 2). ClickSpark lo recibe en la navbar; ShinyText, en la Fase 3 |
-| Aurora | Ninguna por ahora: solo usa el DOM dentro de efectos | — | Sin adaptación (Fase 2). El montaje diferido y condicionado es del componente que la carga (Fase 3) |
-| SpotlightCard | Sus 3 capas decorativas (haz de luz) usan la clase `opacity-0` en reposo, que D-7 prohíbe. Se sustituye por un estado de opacidad que no use esa clase (por ejemplo, `opacity` controlada por una variable CSS o el atributo `data-spotlight-idle`), con `aria-hidden` en esas capas | D-7 (las capas son decorativas y vacías, no contenido) | Pendiente (Fase 3) |
+| Aurora | (1) Su contexto WebGL2 se pide con `failIfMajorPerformanceCaveat: true`: es el único de la página (el montaje ya no crea uno de prueba). (2) La compilación y el enlazado del shader no bloquean: sin consultar `COMPILE_STATUS`/`LINK_STATUS` al pedirlos; con `KHR_parallel_shader_compile` se espera en rAF a `COMPLETION_STATUS_KHR` y solo entonces se consulta `LINK_STATUS` y se empieza a dibujar (sin la extensión, como el original). (3) Si se desmonta antes, libera el programa y los shaders. El montaje diferido y condicionado lo hacen `ui/AuroraBackdrop.tsx` y `hooks/useAuroraMount.ts` | Excepción por Aurora de 05 («cualquier mejora que reduzca ese coste»): el contexto de prueba (0,24–0,9 s) y el enlazado síncrono (0,2–0,25 s) eran dos tareas largas (C-2 del centinela de la Fase 3) | Hecha (Fase 3): 5 marcas `// ADAPTACIÓN GGR:`; `aurora-webgl.test.tsx` |
+| SpotlightCard | Sus 3 capas decorativas (haz de luz) usaban la clase `opacity-0` en reposo, que D-7 prohíbe. Se sustituye por el atributo `data-spotlight-idle`, al que `src/index.css` da `opacity: 0`; el componente pone su opacidad en línea al moverse el haz. Las capas siguen con `aria-hidden` | D-7 (las capas son decorativas y vacías, no contenido) | Hecha (Fase 3): 1 marca `// ADAPTACIÓN GGR:`; `reactbits-ssr.test.tsx` y `sections.test.tsx` |

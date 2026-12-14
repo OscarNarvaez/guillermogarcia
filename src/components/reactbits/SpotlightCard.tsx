@@ -298,6 +298,10 @@ const SpotlightCard = ({
     };
   }, []);
 
+  // ADAPTACIÓN GGR: las tres capas del haz de luz (luz, grano y brillo del borde) ya no llevan en reposo la
+  // utilidad de opacidad cero de Tailwind, que D-7 prohíbe en el HTML prerenderizado (regla 7 de 04). Llevan
+  // el atributo `data-spotlight-idle`, al que src/index.css da opacidad 0; `paint()` la sustituye con su
+  // estilo en línea en cuanto hay haz. Son decorativas y vacías: siguen con `aria-hidden`. Nada más cambia.
   return (
     <div
       ref={rootRef}
@@ -314,12 +318,14 @@ const SpotlightCard = ({
     >
       <span
         ref={lightRef}
-        className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] opacity-0"
+        className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit]"
+        data-spotlight-idle=""
         aria-hidden="true"
       />
       <span
         ref={grainRef}
-        className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[length:160px_160px] opacity-0 mix-blend-overlay"
+        className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[length:160px_160px] mix-blend-overlay"
+        data-spotlight-idle=""
         style={{ backgroundImage: NOISE }}
         aria-hidden="true"
       />
@@ -330,7 +336,8 @@ const SpotlightCard = ({
       />
       <span
         ref={edgeRef}
-        className="pointer-events-none absolute inset-0 z-[1] rounded-[inherit] p-px opacity-0 [-webkit-mask:linear-gradient(#000_0_0)_content-box,linear-gradient(#000_0_0)] [-webkit-mask-composite:xor] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]"
+        data-spotlight-idle=""
+        className="pointer-events-none absolute inset-0 z-[1] rounded-[inherit] p-px [-webkit-mask:linear-gradient(#000_0_0)_content-box,linear-gradient(#000_0_0)] [-webkit-mask-composite:xor] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]"
         aria-hidden="true"
       />
     </div>

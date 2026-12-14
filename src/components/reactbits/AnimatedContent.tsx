@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useRef, type CSSProperties, type HTMLAttrib
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-gsap.registerPlugin(ScrollTrigger);
+// ADAPTACIÓN GGR: ScrollTrigger ya no se registra al importar el módulo. Al registrarse arranca un bucle
+// requestAnimationFrame perpetuo (`_rafBugFix`) aunque no haya ningún disparador; ahora solo se registra si se
+// usa `scrub` o `once={false}`. Las entradas `once` (las del sitio) usan un IntersectionObserver.
 
 export type AnimatedContentWipe = 'none' | 'up' | 'down' | 'left' | 'right' | 'center';
 export type AnimatedContentStaggerFrom = 'start' | 'end' | 'center' | 'edges' | 'random';
@@ -97,6 +99,7 @@ const AnimatedContent = ({
 
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
+    let observer: IntersectionObserver | null = null;
     const ctx = gsap.context(() => {
       const targets: Element[] = stagger > 0 && el.children.length ? Array.from(el.children) : [el];
       const horizontal = direction === 'horizontal';
@@ -186,6 +189,24 @@ const AnimatedContent = ({
         return;
       }
 
+      // ADAPTACIÓN GGR: `once` sin scrub con IntersectionObserver, equivalente a `start: 'top <(1 - threshold)·100>%'`:
+      // el margen inferior negativo recorta la zona de disparo al mismo punto. También se reproduce si el bloque
+      // ya quedó por encima de la vista (como ScrollTrigger al pasar de largo). Se desconecta tras dispararse.
+      if (once && !scrub) {
+        observer = new IntersectionObserver(
+          entries => {
+            if (!entries.some(entry => entry.isIntersecting || entry.boundingClientRect.bottom < 0)) return;
+            observer?.disconnect();
+            observer = null;
+            tl.play();
+          },
+          { root: scroller instanceof Element ? scroller : null, rootMargin: `0px 0px -${threshold * 100}% 0px` }
+        );
+        observer.observe(el);
+        return;
+      }
+
+      gsap.registerPlugin(ScrollTrigger);
       const start = `top ${(1 - threshold) * 100}%`;
 
       if (scrub) {
@@ -215,7 +236,10 @@ const AnimatedContent = ({
       });
     }, el);
 
-    return () => ctx.revert();
+    return () => {
+      observer?.disconnect();
+      ctx.revert();
+    };
   }, [
     container,
     distance,

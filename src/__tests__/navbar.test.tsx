@@ -128,6 +128,48 @@ describe('Navbar · menú móvil', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
+  it('foco atrapado (P-6): Tab tras el último elemento vuelve al primero y Shift+Tab, al revés', () => {
+    const { toggle } = renderApp()
+    fireEvent.click(toggle)
+    const dialog = screen.getByRole('dialog')
+    const close = within(dialog).getByRole('button', { name: ui.closeMenu })
+    const links = [...dialog.querySelectorAll<HTMLElement>('a[href]')]
+    expect(within(dialog).getByText(ui.writeUs)).not.toHaveAttribute('href')
+    const last = links[links.length - 1] as HTMLElement
+    // En desarrollo el CTA está "Pendiente" (sin href, no enfocable): el último es "Sala de prensa".
+    expect(last).toHaveAttribute('href', navigation[navigation.length - 1]?.href)
+
+    last.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(close)
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+
+    // En medio del recorrido no interviene (el navegador mueve el foco de forma normal).
+    const first = links[0] as HTMLElement
+    first.focus()
+    const tab = fireEvent.keyDown(document, { key: 'Tab' })
+    expect(tab).toBe(true)
+    expect(document.activeElement).toBe(first)
+
+    // Si el foco estuviera fuera del overlay, Tab lo devuelve dentro.
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(dialog.contains(document.activeElement)).toBe(true)
+  })
+
+  it('el SkipLink conserva su relleno al recibir el foco (P-1)', () => {
+    renderApp()
+    const skip = screen.getByRole('link', { name: ui.skipToContent })
+    const tokens = skip.className.split(/\s+/)
+    expect(tokens).toEqual(
+      expect.arrayContaining(['focus:not-sr-only', 'focus:px-4', 'focus:py-3']),
+    )
+    // `not-sr-only` aplica `padding: 0`: el relleno debe ir después, con la misma variante.
+    expect(tokens.indexOf('focus:px-4')).toBeGreaterThan(tokens.indexOf('focus:not-sr-only'))
+  })
+
   it('abrir y cerrar varias veces no deja restos', () => {
     const { toggle, container } = renderApp()
     for (let i = 0; i < 3; i++) {

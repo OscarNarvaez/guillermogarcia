@@ -15,6 +15,9 @@ import { siteWhatsappUrl } from '@/lib/whatsapp'
 /** `id` del overlay móvil (destino de `aria-controls` de la hamburguesa). */
 export const MOBILE_MENU_ID = 'menu-movil'
 
+/** Elementos que pueden recibir el foco con Tab dentro del overlay (para atraparlo, P-6). */
+const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 /** Desplazamiento a partir del cual la navbar gana sombra y opacidad (03-secciones). */
 const SCROLL_OFFSET = 24
 
@@ -51,8 +54,8 @@ function WriteUsCta({
  *
  * Menú móvil: el overlay solo se renderiza abierto (nunca oculto con clases, D-7) y es hermano del
  * `<header>`, para poder dejar `inert` al resto de la página. Mientras está abierto: foco en el primer enlace,
- * scroll del body bloqueado y el resto de la página `inert`. Se cierra con ✕, con `Esc`, al pulsar un enlace o
- * al pasar a escritorio; con ✕ y `Esc` el foco vuelve a la hamburguesa (al pulsar un enlace, el foco sigue
+ * scroll del body bloqueado, el resto de la página `inert` y el foco atrapado (Tab y Shift+Tab ciclan
+ * dentro). Se cierra con ✕, con `Esc`, al pulsar un enlace o al pasar a escritorio; con ✕ y `Esc` el foco vuelve a la hamburguesa (al pulsar un enlace, el foco sigue
  * al ancla de destino). El bloqueo y el `inert` se liberan siempre en la limpieza del efecto.
  */
 export function Navbar() {
@@ -86,9 +89,26 @@ export function Navbar() {
     firstLinkRef.current?.focus()
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      closeMenu(true)
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeMenu(true)
+        return
+      }
+      if (event.key !== 'Tab' || !overlay) return
+      // Foco atrapado (P-6 de la verificación de la Fase 2): Tab y Shift+Tab ciclan dentro del overlay.
+      const focusables = [...overlay.querySelectorAll<HTMLElement>(FOCUSABLE)]
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      if (!first || !last) return
+      const active = document.activeElement
+      const inside = active instanceof Node && overlay.contains(active)
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     const desktop = window.matchMedia(DESKTOP_NAV_QUERY)
     const onViewportChange = () => {

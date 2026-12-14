@@ -103,7 +103,8 @@ el atributo `data-hydrated`. `entry-client.tsx` pone ese atributo al empezar a h
 ### Licencias de terceros
 
 El build de cliente **conserva** los comentarios `@license`/`@preserve` de las dependencias (React MIT, GSAP Standard License, que exige
-no quitar sus avisos). Lo comprueba D-5 (debe haber al menos un aviso de licencia en `dist/assets`).
+no quitar sus avisos). Lo comprueba D-5: debe haber al menos un aviso de licencia en `dist/assets` y cada chunk con código de GSAP
+debe conservar el suyo (`gsap.com/standard-license`). La licencia de GSAP es **propietaria** (Webflow), aunque gratuita y compatible con el sitio.
 
 ## Despliegue
 

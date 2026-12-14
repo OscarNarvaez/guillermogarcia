@@ -44,6 +44,29 @@ export const ui = {
   } satisfies Record<SocialNetwork, string>,
   /** Conector del nombre accesible de cada red ("Facebook de Guillermo García Realpe"). */
   socialOf: 'de',
+
+  /** Hero: indicador de scroll ("Ir a Quién soy"). */
+  goTo: 'Ir a',
+
+  /**
+   * Carrusel (03-secciones, APG "Carousel"): `aria-roledescription` del contenedor y de cada diapositiva,
+   * etiqueta "N de M", flechas, puntos y botón de pausa/reproducción (WCAG 2.2.2).
+   */
+  carouselRole: 'carrusel',
+  slideRole: 'diapositiva',
+  slideOf: 'de',
+  /** Inicio del anuncio para lectores de pantalla al cambiar de diapositiva («Diapositiva 2 de 3: …»). */
+  slideAnnouncement: 'Diapositiva',
+  carouselSlides: 'Diapositivas',
+  previousSlide: 'Diapositiva anterior',
+  nextSlide: 'Diapositiva siguiente',
+  goToSlide: 'Ir a la diapositiva',
+  carouselPagination: 'Elegir diapositiva',
+  pauseCarousel: 'Pausar el carrusel',
+  playCarousel: 'Reproducir el carrusel',
+
+  /** Marcador de imagen mientras no hay foto real (PlaceholderMedia). */
+  imageComingSoon: 'Imagen próximamente',
 } as const
 
 export type UiLabels = typeof ui

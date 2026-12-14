@@ -43,7 +43,11 @@ Cada sección usa `scroll-margin-top` igual a la altura de la navbar.
 
 ### Carrusel "Quién soy"
 - Imágenes 16:9 (marcadores hasta tener fotos).
-- Avanza solo cada 7 s. Se pausa con el **botón de pausa/reproducción** (siempre visible), con hover, con foco y cuando la pestaña no está visible.
+- Avanza solo cada 7 s. Se pausa con el **botón de pausa/reproducción** (siempre visible), con hover (ratón), con el foco de teclado
+  (`:focus-visible`: un toque o un clic no lo dejan parado) y cuando la pestaña no está visible.
+- Los cambios que hace el usuario (flechas, puntos, `←`/`→`, deslizar) se anuncian a los lectores de pantalla en una región viva
+  aparte (`aria-live="polite"`, «Diapositiva N de M: rótulo», textos en `src/content/ui.ts`). El autoavance no anuncia, para no
+  repetir un aviso cada 7 s (APG «Carousel»).
   Con reduced-motion no avanza solo.
 - Flechas ‹ ›, puntos (`aria-current`), `←`/`→` con el carrusel enfocado.
 - `aria-roledescription="carrusel"` en el contenedor y `aria-roledescription="diapositiva"` en cada slide, con su etiqueta "N de M".

@@ -7,7 +7,9 @@
 // - Fragmento de Aurora (gzip): chunks .js cuyo nombre contiene "Aurora"; si no hay, "n.a." (solo si
 //   ningún archivo de src/ la importa: ver D-8).
 // - Avisos de licencia (02-arquitectura, «Licencias de terceros»): al menos un comentario legal
-//   (`@license`, `@preserve` o `/*!`) en los .js de dist/assets/; si no hay ninguno, falla.
+//   (`@license`, `@preserve` o `/*!`) en los .js de dist/assets/; si no hay ninguno, falla. Además, cada
+//   chunk que contiene código de GSAP (lo delata la propiedad interna `_gsap`, que sobrevive a la
+//   minificación) debe conservar el aviso de su licencia (`gsap.com/standard-license`, P-4 de la Fase 2).
 // - Logo del hero: tamaño en disco de logo-<ancho>.{avif,webp} (formatos ya comprimidos: no se sirven
 //   con gzip). 480 ≤ 40 KB, 720 ≤ 50 KB, 960 y 1440 ≤ 80 KB. Un logo-<ancho> sin presupuesto es un error.
 // - Monograma "GGR" de la navbar: monogram-<ancho>.{avif,webp} ≤ 12 KB cada variante; deben existir los
@@ -27,18 +29,27 @@
 // `/guillermogarcia/`) y, si algún archivo de src/ fuera de components/reactbits/ (y fuera de las pruebas,
 // que no van al bundle) importa Aurora, el fragmento de Aurora existe y se mide. Las importaciones se
 // detectan con un análisis simple del texto (`from '…/Aurora'` e `import('…/Aurora')`, sin comentarios).
+// Además, vite.config.ts no declara entradas artificiales para forzar chunks (`input` ni
+// `preserveEntrySignatures`, P-3 de la Fase 2), tampoco en forma abreviada (`{ input }`): el chunk de
+// Aurora debe salir del `import()` real (scripts/vite-entries.mjs).
 
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { findArtificialEntries } from './vite-entries.mjs'
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
 const SRC = fileURLToPath(new URL('../src/', import.meta.url))
+const VITE_CONFIG = fileURLToPath(new URL('../vite.config.ts', import.meta.url))
 /** Carpetas de src/ que no cuentan como «importadores» de Aurora (D-8): React Bits y pruebas. */
 const AURORA_IGNORED = /^(?:components\/reactbits|__tests__|test)\/|\.test\.[jt]sx?$/
 /** Comentario legal que conserva el build (02-arquitectura). */
 const LEGAL_COMMENT = /@license\b|@preserve\b|\/\*!/g
+/** Código de GSAP en un chunk minificado (propiedad interna que GSAP añade a cada objetivo). */
+const GSAP_CODE = /\._gsap\b/
+/** Aviso de la licencia estándar de GSAP (cabecera `@license` de cada archivo de GSAP). */
+const GSAP_NOTICE = 'gsap.com/standard-license'
 const KB = 1000
 
 const LIMITS = {
@@ -255,6 +266,26 @@ async function checkLicenses(files) {
     limit: '≥ 1',
     ok: notices > 0,
   })
+
+  // GSAP (licencia estándar, propietaria): cada chunk con su código conserva el aviso.
+  /** @type {string[]} */
+  const gsapChunks = []
+  /** @type {string[]} */
+  const withoutNotice = []
+  for (const file of scripts) {
+    const code = await readFile(path.join(DIST, file), 'utf8')
+    if (!GSAP_CODE.test(code)) continue
+    gsapChunks.push(path.basename(file))
+    if (!code.includes(GSAP_NOTICE)) withoutNotice.push(path.basename(file))
+  }
+  rows.push({
+    label: `Aviso de GSAP en sus chunks (${gsapChunks.join(', ') || 'ninguno'})`,
+    value: gsapChunks.length
+      ? `${gsapChunks.length - withoutNotice.length}/${gsapChunks.length}`
+      : 'n.a.',
+    limit: 'todos',
+    ok: withoutNotice.length === 0,
+  })
 }
 
 /** @param {string[]} files */
@@ -403,6 +434,19 @@ function urlsOf(name, value) {
 }
 
 /**
+ * D-8: vite.config.ts no fuerza chunks con entradas artificiales (`input`, `preserveEntrySignatures`).
+ * Análisis de texto sin comentarios.
+ */
+async function checkViteConfig() {
+  const found = findArtificialEntries(await readFile(VITE_CONFIG, 'utf8'))
+  structure.push({
+    label: 'Sin entradas artificiales',
+    ok: found.length === 0,
+    detail: found.length === 0 ? 'vite.config.ts limpio' : `vite.config.ts: ${found.join(', ')}`,
+  })
+}
+
+/**
  * D-8: el build es la página prerenderizada y funciona bajo un subdirectorio.
  * @param {string} html Contenido de dist/index.html.
  */
@@ -462,6 +506,7 @@ await checkOtherImages(files)
 checkFonts(files)
 const visibility = checkInitialVisibility(html)
 checkStructure(html)
+await checkViteConfig()
 
 const labelWidth = Math.max(...rows.map((row) => row.label.length), 'Recurso'.length) + 2
 const valueWidth = Math.max(...rows.map((row) => row.value.length), 'Medido'.length) + 2

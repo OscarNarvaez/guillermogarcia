@@ -28,6 +28,15 @@ y `pnpm lhci` (en CI y cuando el verificador lo pida).
 
 Métricas: LCP < 2,5 s, CLS < 0,05, TBT < 200 ms.
 
+**Excepción por Aurora (decisión del cliente, 2026-12-13):** las metas anteriores se exigen a la página **sin Aurora montada**
+(reduced-motion, sin GPU, `saveData` o pocos núcleos), que es lo que mide `pnpm lhci` en local con Brave headless y en el CI sin GPU.
+Con Aurora montada queda una sola tarea larga: la creación de su contexto WebGL, el único de la página (medido sin estrangulamiento en
+Brave con GPU: 6–90 ms con la GPU ya activa y hasta ≈ 0,6 s en frío). El shader se compila en paralelo y ya no bloquea (adaptación de
+Aurora en 04). Medido con Lighthouse móvil, Brave y `--force-prefers-no-reduced-motion`, con Aurora montada en las 3 ejecuciones:
+rendimiento 93–99, TBT 130–324 ms, LCP 1,5 s y CLS 0,0014. El cliente **acepta** que, con Aurora, el rendimiento o el TBT queden por
+debajo de las metas. Aun así se exige: LCP < 2,5 s y CLS < 0,05 también con Aurora, y que Aurora
+nunca se monte antes de la hidratación ni bloquee el LCP. Cualquier mejora que reduzca ese coste sin quitar Aurora es bienvenida.
+
 En local, `pnpm lhci` necesita un navegador Chromium. Si no hay Chrome instalado, se indica con la variable `CHROME_PATH`
 (por ejemplo, la ruta de Brave o de Edge). En CI se usa el Chrome del runner.
 
@@ -45,6 +54,10 @@ En local, `pnpm lhci` necesita un navegador Chromium. Si no hay Chrome instalado
    La única petición a terceros permitida antes del clic es la miniatura de YouTube (`i.ytimg.com`), con carga diferida.
 6. **Aurora:** carga diferida y condicionada (ver [04-animaciones.md](04-animaciones.md#aurora-condiciones-de-montaje)); se pausa fuera de pantalla.
 7. **Fuentes:** `font-display: swap`. La fuente de títulos se precarga si hace falta, sin provocar CLS.
-8. Secciones bajo el primer pantallazo: `content-visibility: auto` + `contain-intrinsic-size`, como en Gustavo (`styles.css:434-437`).
+8. Secciones bajo el primer pantallazo: **sin** `content-visibility: auto`. Gustavo lo usaba (`styles.css:434-437`), pero saca del árbol de
+   accesibilidad las secciones fuera de pantalla (sus `h2` no aparecen al navegar por encabezados con un lector de pantalla), y en una
+   página de este tamaño la ganancia de render no lo compensa (C-5 del centinela de la Fase 3).
 9. **Nada de dependencias pesadas** sin pasar por el verificador (cualquier dependencia nueva de producción debe justificarse por peso).
 10. Listeners de `scroll` y `resize` siempre `passive` y con throttle (rAF); preferir IntersectionObserver y ResizeObserver.
+11. **GSAP en diferido:** no forma parte del JS inicial; se pide tras hidratar y solo sin reduced-motion
+    (ver [04-animaciones.md](04-animaciones.md#carga-diferida-de-gsap)).

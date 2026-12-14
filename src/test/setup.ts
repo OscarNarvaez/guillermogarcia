@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, beforeAll } from 'vitest'
+import { loadMotionComponents } from '@/hooks/useMotion'
 import { installMatchMedia, resetMediaQueries } from './media'
 
 // Sin `globals` de Vitest, Testing Library no limpia el DOM por su cuenta entre pruebas ni marca el
@@ -37,6 +38,14 @@ if (hasDom) {
   HTMLCanvasElement.prototype.getContext = (() =>
     null) as typeof HTMLCanvasElement.prototype.getContext
 }
+
+// El fragmento diferido de GSAP (src/hooks/useMotion.ts) se carga antes de cada archivo de pruebas con DOM:
+// así los componentes lo encuentran listo y su llegada no provoca renders fuera de `act()` a mitad de una
+// prueba. La hidratación sigue empezando en «pendiente» (instantánea de servidor) y la carga diferida real
+// se prueba aparte en motion.test.tsx, con un módulo nuevo.
+beforeAll(async () => {
+  if (hasDom) await loadMotionComponents()
+})
 
 afterEach(() => {
   if (!hasDom) return

@@ -58,9 +58,9 @@ Se deben ir añadiendo a medida que existan las piezas que comprueban. Una vez c
 
 | ID | Comprobación | Regla |
 |---|---|---|
-| D-5 | Presupuestos de peso de [05-rendimiento.md](05-rendimiento.md) | I-13 |
+| D-5 | Presupuestos de peso de [05-rendimiento.md](05-rendimiento.md). Además, al menos un aviso de licencia en `dist/assets` y, en **cada** chunk que contiene código de GSAP, el aviso de su licencia (`gsap.com/standard-license`) | I-13, 02 (licencias) |
 | D-7 | `dist/index.html` no contiene las clases `invisible` ni `opacity-0`, ni `visibility: hidden` / `visibility:hidden`, ni `opacity: 0` / `opacity:0` en estilos en línea; el único estado oculto permitido es el atributo `data-anim-pending`. Tampoco contiene ningún `<iframe` | Regla 7 de 04, regla 5 de 05 |
-| D-8 | `dist/index.html` está prerenderizado (`#root` contiene elementos), tiene **exactamente un** `<h1>` y ningún `src`/`href`/`srcset` empieza por `/` (rompería GitHub Pages bajo `/guillermogarcia/`); si algún archivo de `src/` **fuera** de `components/reactbits/` importa Aurora, el fragmento de Aurora existe y se mide (no puede salir n.a. en silencio). Se prohíben las entradas artificiales en `vite.config.ts` para forzar chunks | I-12, I-17, 02 (`base`), I-13 |
+| D-8 | `dist/index.html` está prerenderizado (`#root` contiene elementos), tiene **exactamente un** `<h1>` y ningún `src`/`href`/`srcset` empieza por `/` (rompería GitHub Pages bajo `/guillermogarcia/`); si algún archivo de `src/` **fuera** de `components/reactbits/` importa Aurora, el fragmento de Aurora existe y se mide (no puede salir n.a. en silencio). Se prohíben las entradas artificiales en `vite.config.ts` para forzar chunks (`input` o `preserveEntrySignatures`; lo comprueba el mismo script) | I-12, I-17, 02 (`base`), I-13 |
 
 ## Revisión manual obligatoria (antes del cierre de la Fase 6 y de cada pase a producción)
 
