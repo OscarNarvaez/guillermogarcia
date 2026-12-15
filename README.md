@@ -118,9 +118,8 @@ contenido real»](docs/wiki/02-arquitectura.md#cómo-cargar-contenido-real).
   `public/img/brand/` a partir del original de `assets-src/brand/` (que no se edita) y falla si alguno pasa de su presupuesto.
 - **Colores**: solo los de la paleta (`src/index.css` y `src/lib/palette.ts`). No se añaden otros. Los colores de las fotos y
   los videos son contenido, no cuentan.
-- **Año del pie de página** (`site.copyrightYear`, hoy `2026`): es un número fijo a propósito (calcularlo con `new Date()` al
-  renderizar haría que el HTML prerenderizado y el del navegador no coincidieran). Cámbialo a mano cuando corresponda, por
-  ejemplo a `2027` para la campaña.
+- **Año del pie de página** (`site.copyrightYear`, hoy `2027`): es un número fijo a propósito (calcularlo con `new Date()` al
+  renderizar haría que el HTML prerenderizado y el del navegador no coincidieran). Cámbialo a mano cuando corresponda.
 
 ### Pantalla de carga (intro del volcán)
 
