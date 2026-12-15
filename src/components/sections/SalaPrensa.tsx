@@ -79,7 +79,9 @@ function PressCard({ item, tone }: { item: PressItem; tone: number }) {
         <h3 className="font-display text-lg leading-snug font-extrabold text-ggr-900">
           {item.title}
         </h3>
-        <p className="leading-relaxed text-ggr-950/80">{item.summary}</p>
+        <p className="leading-relaxed wrap-break-word hyphens-auto text-ggr-950/80">
+          {item.summary}
+        </p>
         <PressLink item={item} />
       </div>
     </article>

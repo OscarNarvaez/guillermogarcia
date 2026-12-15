@@ -15,7 +15,7 @@ const CONTENT_TAGS =
  * nombre para encontrar su cierre).
  * @param {string} markup @param {number} start @param {string} name
  */
-function innerHtml(markup, start, name) {
+export function innerHtml(markup, start, name) {
   const open = markup.indexOf('>', start) + 1
   const tags = new RegExp(`<(/?)${name}\\b[^>]*>`, 'gi')
   tags.lastIndex = open

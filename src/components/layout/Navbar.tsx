@@ -144,7 +144,11 @@ export function Navbar() {
 
   return (
     <>
-      <header data-scrolled={scrolled ? '' : undefined} className="fixed inset-x-0 top-0 z-50">
+      <header
+        data-scrolled={scrolled ? '' : undefined}
+        data-intro-hide=""
+        className="fixed inset-x-0 top-0 z-50"
+      >
         {/* Fondo translúcido en una capa aparte: un backdrop-filter en el propio header lo convertiría en
             el bloque contenedor de sus descendientes fijos. */}
         <div

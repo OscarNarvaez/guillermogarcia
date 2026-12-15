@@ -33,6 +33,13 @@ de la aplicación con hex permitido. Hay dos excepciones más:
 - los archivos de `src/components/reactbits/`, cuyos valores por defecto no se usan, porque los componentes de React Bits **siempre** reciben los colores de la paleta por props;
 - las pruebas de `src/__tests__/`, que pueden contener hex **solo de la paleta**, como valores esperados de T-2.
 
+**Contenido multimedia (fotos y videos):** sus colores son **contenido**, como los de una foto, y no cuentan para la paleta ni
+para G-2: por ejemplo, el cielo morado y la lava roja y naranja del video de la intro del volcán (03, «Pantalla de carga»), o
+los colores de las fotos de la Sala de prensa. Lo que se **pinta en CSS** alrededor de ellos (capas, fondos de espera, botones,
+degradados, velos, sombras, anillos de foco) sí usa **solo** la paleta: el fondo de la capa de la intro, mientras llega su póster,
+es `ggr-950`, y su botón «Saltar» es `ggr-950` con texto blanco (13,7:1) y anillo `focus-dual`, porque pasa sobre un video de
+colores variables.
+
 Dentro de `src/index.css`, los hex solo pueden aparecer en el bloque `@theme`. Fuera de `src/`, `index.html` (`theme-color`) y `scripts/`
 (fondos de la imagen OG y de los favicons) solo pueden usar hex de la paleta. T-2 lo comprueba.
 
@@ -80,6 +87,9 @@ Los títulos van en mayúsculas con `letter-spacing` leve, igual que el estilo d
   (`scripts/optimize-images.mjs`) en `public/img/brand/`.
 - El logo tiene letras verde oscuro, así que **siempre va sobre un fondo claro** (`cream` o blanco). Nunca sobre `ggr-950` o `ggr-900`.
   Por eso el hero y la navbar son claros, y la Aurora del hero se configura clara detrás del logo (ver 04).
+  **Única excepción, por decisión del cliente (2026-12-14):** durante la intro del volcán (decorativa; como mucho ≈ 7,1 s desde el primer pintado: tope de 6,2 s más el desvanecimiento de 0,9 s, 03), el logo del hero
+  se ve sobre el video (cielo morado y lava) y, los milisegundos que tarda en llegar el póster, sobre el fondo de espera `ggr-950`, como en su demo; al terminar queda sobre el hero claro de siempre. No se recolorea ni
+  se mueve.
 - No se recolorea, no se deforma (siempre `aspect-ratio` 1443/774) y no se recorta, salvo el monograma "GGR"
   (letras + paisaje, sin el texto inferior) para los favicons grandes (≥ 180 px) y para la navbar, que genera el script.
   Los **favicons pequeños** (`favicon-32` y cualquiera ≤ 48 px) usan **solo la primera "G"** del monograma, centrada sobre `cream`,

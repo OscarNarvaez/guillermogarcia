@@ -75,8 +75,10 @@ describe('Secciones de la Fase 4 · estructura', () => {
     expect(html).toContain(`id="${sections.comoVotar.id}"`)
     expect(html).toContain(`id="${sections.prensa.id}"`)
     expect(html).not.toMatch(/<iframe/i)
-    // Ningún video con fuente en el HTML inicial (el <source> del <picture> del logo no cuenta).
-    expect(html).not.toMatch(/<video[\s\S]*?<source/i)
+    // Ningún video con fuente en el HTML inicial (el <source> del <picture> del logo no cuenta). Desde la Fase 7,
+    // el <video> de la intro va antes que el logo: se busca el <source> DENTRO de cada <video>.
+    expect(html).not.toMatch(/<video\b[^>]*>(?:(?!<\/video>)[\s\S])*<source/i)
+    expect(html).not.toMatch(/<video\b[^>]*\ssrc=/i)
     expect(html).not.toMatch(/\.mp4/)
     expect(html).not.toMatch(/\bopacity-0\b|\binvisible\b|visibility\s*:\s*hidden/)
     expect(html).not.toMatch(/opacity\s*:\s*0(?![.\d])/)

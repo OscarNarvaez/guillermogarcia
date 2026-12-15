@@ -40,6 +40,19 @@ describe('entry-client', () => {
     expect(document.documentElement).toHaveAttribute('data-hydrated')
   })
 
+  it('si la red de seguridad ya quitó `js` (app tarde), la vuelve a poner con data-js-late (C-6)', async () => {
+    mountRoot('<main id="contenido-principal"></main>')
+    document.documentElement.className = ''
+    try {
+      await import('@/entry-client')
+      expect(document.documentElement).toHaveClass('js')
+      expect(document.documentElement).toHaveAttribute('data-js-late')
+    } finally {
+      document.documentElement.className = ''
+      document.documentElement.removeAttribute('data-js-late')
+    }
+  })
+
   it('con solo el comentario <!--app-html--> (dev) usa createRoot', async () => {
     const root = mountRoot('<!--app-html-->')
     expect(root.childNodes).toHaveLength(1)

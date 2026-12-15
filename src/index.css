@@ -123,9 +123,10 @@
 
   /*
    * Contenido visible sin JS (02-arquitectura.md): el script en línea de index.html cambia `no-js` por
-   * `js`. Solo entonces se ocultan los elementos que esperan su animación de entrada.
+   * `js`. Solo entonces se ocultan los elementos que esperan su animación de entrada. Si la app arrancó tarde
+   * (`data-js-late`, src/lib/hydration.ts), el contenido ya se mostró sin animación y no se vuelve a ocultar.
    */
-  .js [data-anim-pending] {
+  .js:not([data-js-late]) [data-anim-pending] {
     visibility: hidden;
   }
 
@@ -247,11 +248,115 @@
 }
 
 /*
+ * Pantalla de carga: intro del volcán (03-secciones, «Pantalla de carga (intro)»; excepción de 04).
+ * - La capa (`.intro-layer`, VolcanoIntro) está en el HTML pero no se muestra salvo con la clase `intro` en
+ *   `<html>`, que pone el script en línea de index.html ANTES del primer pintado. Sin JS no hay intro y no se oculta
+ *   nada (D-7). A pantalla completa (`100lvh`) al principio de la página, que está arriba del todo (cualquier
+ *   desplazamiento la termina), por encima de la navbar (z 50) y de WhatsApp (z 40) y por debajo del SkipLink con
+ *   foco (z 70).
+ * - Coste del primer pintado en un navegador recién abierto: con una capa `fixed` y elementos fijos debajo, subir
+ *   el logo encima obligaba a componer capas aparte y retrasaba el primer pintado ≈ 0,25–0,65 s a 1440 px (A-2 de la
+ *   verificación de la Fase 7). Por eso la capa es `absolute` y, mientras está opaca, la navbar y WhatsApp
+ *   (`data-intro-hide`, que tapa igualmente) no se pintan: vuelven al empezar el desvanecimiento, bajo la capa que se
+ *   desvanece. Medido en frío: sin coste apreciable (05, «Navegador recién abierto»). Al desvanecerse pasa a `fixed`
+ *   (ya no cuenta para el primer pintado): la rueda o el gesto que la saltan desplazan la página, y así no se la lleva.
+ * - Fondo inicial: `ggr-950` (pintado en CSS: solo la paleta) y, encima, el póster de la orientación (diminuto; el
+ *   navegador solo descarga el visible). Los colores del póster y del video son contenido multimedia (01, G-2).
+ * - El logo del hero sube por encima de la capa (z 66) sin moverse: el hero pierde su aislamiento mientras dure la
+ *   intro (con `isolate`, ningún hijo podría salir de su contexto de apilamiento) y su fondo pasa a `z-index: auto`
+ *   (detrás del bloque de contenido, que es `relative`), así que la página se ve igual que con el aislamiento.
+ * - Póster con desenfoque intencional (`blur` + `scale` estático, que oculta el borde oscuro del filtro): ampliado
+ *   ×3,5–7,5 se leía como una imagen pixelada (C-1 del centinela de la Fase 7); desenfocado se lee como un velo
+ *   deliberado. El video entra con un fundido de 250 ms (INTRO_VIDEO_FADE_IN_MS) al reproducirse (`intro-playing`):
+ *   del póster desenfocado al video nítido. Solo `filter`, `transform` estático y `opacity` (regla 1 de 04). El
+ *   logo (LCP) no cambia: no lleva nada de esto.
+ * - `intro-out`: desvanecimiento de 900 ms (INTRO_FADE_MS de src/lib/intro.ts), sin recibir el puntero. Solo
+ *   `opacity` (regla 1 de 04). Al terminar, el script quita las clases y todo vuelve a su estado normal.
+ */
+@keyframes intro-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@layer components {
+  .intro-layer {
+    display: none;
+  }
+
+  .intro .intro-layer {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100lvh;
+    z-index: 65;
+    overflow: hidden;
+    background-color: var(--color-ggr-950);
+  }
+
+  .intro-out .intro-layer {
+    /* En el desvanecimiento, fija: si lo inició la rueda o un gesto, la página se desplaza y la capa no se va con ella. */
+    position: fixed;
+    pointer-events: none;
+    animation: intro-out 900ms ease-out forwards;
+  }
+
+  .intro [data-intro-poster] {
+    filter: blur(12px);
+    transform: scale(1.1);
+  }
+
+  .intro .intro-layer video {
+    opacity: 0;
+    transition: opacity 250ms ease-out;
+  }
+
+  .intro-playing .intro-layer video {
+    opacity: 1;
+  }
+}
+
+/* Fuera de las capas a propósito: así ganan a las utilidades `isolate` y `-z-10` del hero y de su fondo. */
+.intro [data-hero] {
+  isolation: auto;
+}
+
+.intro [data-hero-backdrop] {
+  z-index: auto;
+}
+
+.intro [data-hero-logo] {
+  position: relative;
+  z-index: 66;
+}
+
+/* Elementos fijos (navbar y WhatsApp) mientras la capa está opaca: no se pintan; vuelven al empezar el desvanecimiento. */
+.intro:not(.intro-out) [data-intro-hide] {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  [data-intro-poster='landscape'] {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) {
+  [data-intro-poster='portrait'] {
+    display: none;
+  }
+}
+
+/*
  * Controles que solo funcionan con JS (flechas, puntos y pausa de los carruseles, botón de reproducir de los
  * videos): sin JS, o si la red de seguridad de index.html quita `js` porque la aplicación no arrancó, no se
- * muestran, para que no prometan algo que no hacen (P-5 de la verificación de la Fase 3). No es contenido:
- * las diapositivas, las tarjetas y los pósters siguen visibles (regla 7 de 04, D-7). Fuera de las capas de
- * Tailwind a propósito: así gana a utilidades de `display` como `grid` o `flex`.
+ * muestran, para que no prometan algo que no hacen (P-5 de la verificación de la Fase 3). Si la app arranca
+ * después, vuelve a poner `js` y reaparecen (src/lib/hydration.ts; C-6 del centinela de la Fase 7). No es
+ * contenido: las diapositivas, las tarjetas y los pósters siguen visibles (regla 7 de 04, D-7). Fuera de las
+ * capas de Tailwind a propósito: así gana a utilidades de `display` como `grid` o `flex`.
  */
 html:not(.js) [data-requires-js] {
   display: none;

@@ -59,23 +59,30 @@ export function PlaceholderMedia({
     <div
       role="img"
       aria-label={`${title} (${caption})`}
-      className={`${TONES[tone % TONES.length]} relative grid aspect-video w-full place-items-center overflow-hidden ${className}`}
+      // `overflow-clip` y no `overflow-hidden`: no es un contenedor de desplazamiento, así que su altura mínima
+      // automática es la de su contenido y, con el texto ampliado (200 %), crece por encima del 16:9 en vez de
+      // recortar el rótulo (O-1 de la Fase 6; C-7 de la Fase 7, también el compacto y la fachada de video).
+      className={`${TONES[tone % TONES.length]} relative grid aspect-video w-full place-items-center overflow-clip ${className}`}
     >
       {compact ? (
         <div className="flex flex-col items-center gap-2 px-6 text-center text-white">
-          <Icon className="size-8 text-gold" />
-          <p className="text-[0.6875rem] font-bold tracking-[0.2em] text-white/80 uppercase">
+          {/* Icono en px: no es texto, y en rem (64 px al 200 %) dejaba sin sitio al rótulo (C-7). */}
+          <Icon className="size-[32px] text-gold" />
+          <p className="max-w-full text-[0.6875rem] font-bold tracking-[0.2em] wrap-anywhere text-white/80 uppercase">
             {caption}
           </p>
         </div>
       ) : (
-        // `px-14` en móvil: deja libres las flechas del carrusel, que van superpuestas a los lados.
-        <div className="flex flex-col items-center gap-2 px-14 text-center text-white md:gap-3 md:px-6">
+        // Margen lateral en móvil para dejar libres las flechas del carrusel, superpuestas a los lados (36 px a
+        // 8 px del borde): 48 px **fijos** por debajo de `sm`, porque en rem (`px-14`) crecía con el texto ampliado
+        // y, al 200 % en 320–375 px, recortaba el texto (O-1 de la verificación de la Fase 6). Los textos se parten
+        // si una palabra no cabe (`wrap-anywhere`, que a tamaño normal no cambia nada).
+        <div className="flex max-w-full min-w-0 flex-col items-center gap-2 px-[48px] text-center text-white sm:px-14 md:gap-3 md:px-6">
           <Icon className="size-8 text-gold md:size-12" />
-          <p className="font-display text-sm font-extrabold tracking-wide uppercase sm:text-lg md:text-2xl">
+          <p className="max-w-full font-display text-sm font-extrabold tracking-wide wrap-anywhere uppercase sm:text-lg md:text-2xl">
             {title}
           </p>
-          <p className="text-[0.6875rem] font-bold tracking-[0.2em] text-white/75 uppercase md:text-sm">
+          <p className="max-w-full text-[0.6875rem] font-bold tracking-[0.2em] wrap-anywhere text-white/75 uppercase md:text-sm">
             {caption}
           </p>
         </div>

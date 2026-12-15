@@ -127,6 +127,29 @@ describe('AuroraBackdrop (montaje diferido en el navegador)', () => {
     expect(props?.colorStops).toEqual([...AURORA.colorStops])
   })
 
+  it('con la intro del volcán en pantalla, espera a que termine para pedir el momento libre (Fase 7)', async () => {
+    browser()
+    const html = document.documentElement
+    html.classList.add('intro')
+    try {
+      render(<AuroraBackdrop />)
+      expect(idle).toHaveLength(0)
+      // Desvanecimiento: todavía se ve la capa, Aurora sigue esperando.
+      html.classList.add('intro-out')
+      await act(async () => {})
+      expect(idle).toHaveLength(0)
+      html.classList.remove('intro', 'intro-out')
+      await act(async () => {})
+      expect(idle).toHaveLength(1)
+      await act(async () => {
+        for (const callback of idle) callback()
+      })
+      expect(await screen.findByTestId('aurora')).toBeInTheDocument()
+    } finally {
+      html.classList.remove('intro', 'intro-out')
+    }
+  })
+
   it('con hardwareConcurrency desconocido también se monta', async () => {
     browser({ cores: undefined })
     await renderAndIdle()

@@ -13,6 +13,13 @@ export const ui = {
   /** Texto oculto que avisa de que un enlace externo abre otra pestaña. */
   opensInNewTab: '(se abre en una pestaña nueva)',
 
+  /**
+   * Pantalla de carga (intro del volcán): botón visible «Saltar» y su nombre accesible, que empieza por el
+   * texto visible (WCAG 2.5.3).
+   */
+  skipIntro: 'Saltar',
+  skipIntroLabel: 'Saltar la introducción',
+
   /** Navbar. */
   backToTop: 'Ir al inicio',
   mainNav: 'Navegación principal',

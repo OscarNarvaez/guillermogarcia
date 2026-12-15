@@ -4,6 +4,7 @@ Orden fijo de la página (una sola página, navegación por anclas):
 
 | # | Sección | Componente | Ancla | Fondo |
 |---|---|---|---|---|
+| — | Pantalla de carga (intro del volcán), una vez por sesión | `layout/VolcanoIntro` | — | Video a pantalla completa sobre `ggr-950` (ver «Pantalla de carga») |
 | — | Enlace "Saltar al contenido" | `layout/SkipLink` | apunta a `#contenido-principal` (el `<main>`), como Gustavo (`index.html:197, 222`) | — |
 | 0 | Navbar fija | `layout/Navbar` | — | Claro translúcido (`cream/85` + blur) |
 | 1 | Hero | `sections/Hero` | `#inicio` | Claro + Aurora clara |
@@ -33,10 +34,81 @@ debajo de la navbar fija (WCAG 2.4.11). Las secciones no llevan `scroll-margin-t
 | Sala de prensa: carrusel de 1/2/3 tarjetas por vista con embeds de YouTube/Facebook (iframes diferidos, `index.html:303-394`; Facebook en `index.html:308-317`) y enlace a nota | Igual para el carrusel y para YouTube, que usa una **fachada de clic para cargar**. **Desviación consciente para Facebook:** no se incrusta (ni iframe diferido ni fachada): **imagen propia + enlace externo**, sin SDK ni iframe. El video de Facebook se ve **en Facebook**, en otra pestaña, no en el sitio. Motivo: privacidad (el plugin de Facebook pone cookies de terceros y no tiene un modo sin cookies, a diferencia de `youtube-nocookie.com`) y rendimiento. Decisión de la orquestación (sesión principal), pendiente de confirmación del cliente |
 | Footer: marca + navegación + redes + crédito "Diseñado por: ZOKY" | Igual, alimentado desde `site.ts`. Redes con la paleta (ver 01) |
 | WhatsApp flotante con etiqueta "CONTACTANOS" flotando en bucle (`styles.css:1203-1233`) | Igual, con la etiqueta "CONTÁCTANOS" (con tilde, ortografía correcta), que entra una sola vez sin flotar en bucle |
+| (No existe en Gustavo) | **Pantalla de carga del volcán** (intro), decisión del cliente del 2026-12-14 (Fase 7). Ver «Pantalla de carga (intro del volcán)» |
 | Página de voluntarios | **Fuera de la v1** |
 | SEO: meta, OG, Twitter, JSON-LD (`Organization`, `WebSite`, `WebPage`, `Person`, `ItemList` de prensa y `VideoObject`), sitemap, robots, CNAME (`index.html:5-193`) | Igual, generado desde `site.ts` y `content/` (ver 02, «SEO y datos estructurados»). `ItemList` y `VideoObject` solo para las notas y los videos que existan (y el video de «¿Cómo votar?» solo con `uploadDate`); `Person` sin foto mientras no haya una real. Diferencias conscientes: `Person.affiliation` en vez de `worksFor`, `embedUrl` de `youtube-nocookie.com`, sin `Host:` en `robots.txt` ni meta `googlebot` |
 
 ## Comportamiento detallado
+
+### Pantalla de carga (intro del volcán)
+
+Decisión del cliente (2026-12-14), a partir de su demo (`VideoCarga_inicial.mp4`, 8,2 s). Lo esencial es la **continuidad del
+logo**: el logo real del hero (el LCP) se ve desde el primer pintado en su sitio y no se mueve; el video del volcán ocupa toda la
+pantalla debajo de él, la lava la cubre y la capa se desvanece hacia la página completa (navbar, subtítulo, CTA y, cuando tenga número, WhatsApp).
+
+- **Cuándo aparece:** lo decide el script en línea del `<head>` (02, «Contenido visible sin JS») **antes del primer pintado**,
+  poniendo la clase `intro` en `<html>`. Aparece **una vez por sesión** (`sessionStorage`, clave `ggr-intro`: no al recargar,
+  sí en una pestaña nueva; si `sessionStorage` no está disponible, como mucho una vez por carga). **No** aparece con
+  `prefers-reduced-motion: reduce`, con `saveData` (la misma lectura que `src/lib/save-data.ts`, que la app vuelve a comprobar),
+  **sin JS**, con un ancla en la URL (`#propuestas`: el logo no estaría a la vista) ni con la pestaña oculta (abierta en segundo
+  plano).
+- **Capa** (`layout/VolcanoIntro`, primer hijo de la aplicación): a pantalla completa (`100lvh`) al principio de la página,
+  que está arriba del todo mientras dura (cualquier desplazamiento la termina); por encima de la navbar y de WhatsApp (z 65) y
+  por debajo del SkipLink con foco (z 70). Es `absolute` y no `fixed`, y mientras está opaca la navbar y WhatsApp
+  (`data-intro-hide`) no se pintan: vuelven al empezar el desvanecimiento, debajo de la capa que se desvanece, y la capa
+  pasa entonces a `fixed` (si la saltó la rueda o un gesto, la página se desplaza y la capa no se va con ella). Así el logo
+  sube sin capas compuestas aparte, que retrasaban el primer pintado en un navegador recién abierto (05).
+  Está en el HTML prerenderizado, pero `display: none` salvo con la clase `intro`: sin JS no hay intro y no se oculta nada
+  (D-7). Fondo inicial `ggr-950` y, encima, el **póster** (primer
+  fotograma, diminuto, de la orientación de la pantalla) con un **desenfoque intencional** (`blur(12px)` y `scale(1.1)`): se
+  lee como un velo deliberado y no como una imagen pixelada. El HTML no lleva la fuente del video: nada se descarga si no hay
+  intro.
+- **Logo:** mientras dura la intro, el hero pierde su aislamiento (`isolation: auto`) y el `<h1>` del logo sube a z 66, por
+  encima de la capa, **sin cambiar de posición ni de tamaño** (solo `position: relative` y `z-index`). Comprobado en el
+  navegador: el mismo rectángulo en px antes, durante y después.
+- **Video:** tras hidratar, la app vuelve inerte el resto de la página y espera a que el logo (LCP) esté **pintado**
+  (descargado, decodificado y con un fotograma presentado): el video nunca retrasa el primer pintado. Si para entonces quedan
+  menos de 0,4 s para el plazo de arranque, no lo pide (no llegaría a tiempo) y termina. Si no, elige la fuente: **vertical**
+  (540×960, recorte centrado) en pantallas en vertical y **horizontal** (1280×720) en el resto; en cada una, **AV1** si el
+  navegador lo decodifica y **H.264** si no. Lo reproduce silenciado y en línea (`playsinline`), sin audio, y entra con un
+  **fundido de 250 ms** sobre el póster desenfocado.
+- **Fin:** el video dura 3,3 s (el original, recortado justo después de que la lava cubre la pantalla). Al terminar, la capa se
+  **desvanece en 0,9 s** (solo `opacity`) y desaparece. También termina:
+  - con el botón visible **«Saltar»** (`ui.skipIntro`; nombre accesible «Saltar la introducción»), y con `Esc`, **cualquier
+    tecla** (salvo una modificadora sola), clic o toque, rueda, gesto o desplazamiento: lo atiende el script en línea, así que
+    funciona también antes de hidratar. La tecla **solo salta** la intro: Espacio, flechas, Re Pág/Av Pág e Inicio/Fin no
+    desplazan la página (se ve el hero que la intro acaba de presentar); Tab sí sigue su curso y enfoca el SkipLink;
+  - si el video no se reproduce a **2,5 s del primer pintado** (red lenta, móvil lento, autoplay bloqueado, modo de bajo
+    consumo), si da error, si `play()` se rechaza o si no hay fuente compatible: se va directo a la página con el mismo
+    desvanecimiento. Los plazos cuentan desde el primer pintado y no desde la navegación: en red lenta, lo primero que se ve es
+    la capa quieta (póster desenfocado y logo), nunca la capa ya desvaneciéndose. 2,5 s y no menos: con un móvil de gama media
+    (CPU 4×) el video arranca a ≈ 1,8–2,0 s de la navegación;
+  - si `ended` no llega (video atascado), a 3,7 s de empezar el video, y **siempre** a 6,2 s del primer pintado (plazo + video
+    + holgura). En la práctica: video de 3,3 s y desvanecimiento de 0,9 s; como mucho ≈ 7,1 s desde el primer pintado si el
+    video arranca al límite. El botón «Saltar» y cualquier tecla, clic o gesto cumplen WCAG 2.2.2 (pausar, detener u ocultar)
+    aunque pase de 5 s.
+- **Red de seguridad:** esos plazos y los atajos de teclado y puntero viven en el script en línea, que no depende de la app: si
+  la app no hidrata o falla, la intro se retira sola igual (a 2,5 s del primer pintado, porque el video nunca arranca). Si el navegador no entrega la entrada `paint`
+  de Paint Timing, a 1 s del primer fotograma los plazos cuentan desde ese momento (02). Nunca queda la página tapada.
+- **Cuándo se ve el video:** en escritorio con buena red, casi siempre (el póster desenfocado se ve ≈ 0,2–0,7 s). En un móvil de
+  gama media (CPU 4×) con red rápida o 4G, también, gracias al plazo de 2,5 s desde el primer pintado. Con red lenta (3G), el
+  video casi nunca llega a tiempo: la intro es el póster desenfocado con el logo y el desvanecimiento, o no hay intro si el
+  primer fotograma llega pasados 2,5 s (05, «Cuándo se ve el video»).
+- **Foco y lectores de pantalla:** mientras está, el resto de la página es `inert` (ni foco ni árbol de accesibilidad) y el botón
+  «Saltar» es lo único enfocable. Al empezar el desvanecimiento se restaura todo (y la capa pasa a `inert`), y el foco queda al
+  **inicio de la página**: el siguiente Tab lleva al SkipLink. Si se salta con Tab, ese mismo Tab ya lo enfoca.
+- **Aurora** espera a que la intro termine para pedir su momento libre (su contexto WebGL no compite con el video). GSAP no
+  cambia: el subtítulo se anima debajo de la capa y aparece ya colocado con el desvanecimiento.
+
+**Diferencias con la demo del cliente:**
+
+| Demo (`VideoCarga_inicial.mp4`) | Sitio |
+|---|---|
+| 8,2 s en total: el video completo (4,23 s), la lava quieta y un desvanecimiento de ≈ 1,2–1,4 s | Video recortado a 3,3 s y desvanecimiento de 0,9 s (más la espera del video, con el póster desenfocado, ≤ 2,5 s desde el primer pintado); «Saltar» siempre disponible (WCAG 2.2.2) |
+| Sin forma de saltarla | Botón «Saltar» visible y cualquier tecla, clic, rueda o gesto |
+| Siempre | Una vez por sesión, y nunca con reduced-motion, `saveData`, sin JS, con ancla o con la pestaña oculta |
+| Solo horizontal | En vertical, el recorte centrado de 540×960 (el volcán en el centro) |
+| Logo, navbar y CTA tal cual | Igual: el logo, el mismo de la página, quieto; navbar, subtítulo, CTA y WhatsApp aparecen con el desvanecimiento |
 
 ### Navbar
 - Escritorio (> 900 px): logo a la izquierda (lleva arriba con scroll suave) y enlaces a la derecha.
@@ -48,7 +120,12 @@ debajo de la navbar fija (WCAG 2.4.11). Las secciones no llevan `scroll-margin-t
   (159 × 48) y encoge con su proporción si no cabe; la hamburguesa no encoge. Lo mismo en el resto de la página: el CTA del hero
   no pasa del ancho disponible y parte su texto, y la rejilla de Propuestas usa `grid-cols-1` (`minmax(0, 1fr)`) con títulos que
   se parten (`wrap-break-word`); el footer también es de una columna `grid-cols-1` y su marca se parte (`wrap-anywhere`,
-  que solo actúa cuando una palabra no cabe: a tamaño normal no cambia nada).
+  que solo actúa cuando una palabra no cabe: a tamaño normal no cambia nada). Los marcadores de imagen y video
+  (`PlaceholderMedia`, grande y compacto, y la fachada de video) recortan con `overflow-clip` y crecen en alto por encima del
+  16:9 en vez de recortar su rótulo; el grande deja 48 px fijos a cada lado en móvil. Las flechas de las diapositivas de Quién
+  soy y el icono del marcador compacto son iconos, no texto: por debajo de `md` van en px (botón de 36 px a 8 px del borde,
+  icono de 20 px; icono compacto de 32 px) y no tapan el rótulo. El resumen de las notas de prensa parte palabras largas
+  (`wrap-break-word` y `hyphens-auto`). (O-1 de la verificación de la Fase 6; C-7 y C-8 del centinela de la Fase 7.)
 - **Sin JS**, la hamburguesa no se muestra (`data-requires-js`, C-3): el overlay solo existe con React y no haría nada. La
   navegación sigue al alcance en el **footer**, que repite los mismos enlaces (y el contenido entero sigue visible).
 

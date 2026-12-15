@@ -15,6 +15,9 @@ y `pnpm lhci` (en CI y cuando el verificador lo pida).
 | Logo del hero `logo-960` y `logo-1440` (escritorio y pantallas densas) | **≤ 80 KB** |
 | Monograma "GGR" de la navbar (`monogram-*`, AVIF/WebP) | **≤ 12 KB** cada variante |
 | Cualquier otra imagen publicada | ≤ 200 KB, en AVIF/WebP. Excepciones de formato: PNG para favicons y JPEG para `og-image.jpg` (las vistas previas de WhatsApp y Facebook no admiten bien AVIF/WebP) |
+| Video de la intro, horizontal (`intro-landscape.{av1,h264}.mp4`, 1280×720) | **≤ 1000 KB** cada formato, ≤ 3,4 s, sin audio, `faststart` |
+| Video de la intro, vertical (`intro-portrait.{av1,h264}.mp4`, 540×960) | **≤ 600 KB** cada formato, ≤ 3,4 s, sin audio, `faststart` |
+| Pósters de la intro (`intro-poster-*.webp`) | **≤ 5 KB** y **≤ 192×108 px** de área (ver «Video de la intro») |
 | Fuentes | `woff2` variables, ≤ 2 familias; el navegador solo **descarga** el subconjunto latino (`unicode-range`). Los archivos de otros subconjuntos que publica `@fontsource-variable` pueden estar en `dist/` aunque nunca se pidan |
 
 ## Metas de Lighthouse (móvil, `pnpm lhci`)
@@ -85,6 +88,81 @@ pantallazo) queda como mejora posible: opción (b) de P-1.
 En local, `pnpm lhci` necesita un navegador Chromium. Si no hay Chrome instalado, se indica con la variable `CHROME_PATH`
 (por ejemplo, la ruta de Brave o de Edge). En CI se usa el Chrome del runner.
 
+## Video de la intro
+
+Pantalla de carga del volcán (decisión del cliente, 2026-12-14; 03, «Pantalla de carga»; 02, «Video de la intro»).
+Presupuestos en la tabla de arriba, comprobados por `pnpm size` (D-5) y por `pnpm video` al generarlos.
+
+- **No es JS inicial ni se descarga sin intro.** El HTML no lleva la fuente del video (ni `<source>`, ni `src`, ni `poster`; D-7):
+  la app la asigna tras hidratar, **solo** si la intro está activa y **después de que el logo (LCP) esté pintado** (primer
+  pintado anotado por el script en línea, logo descargado y decodificado y un fotograma más), así que el video no compite con
+  él ni retrasa el primer pintado. Si para entonces quedan menos de 0,4 s para el plazo de arranque, no se pide. Con reduced-motion, `saveData`, sin JS o en una visita repetida de la sesión no se pide ni el
+  video ni el póster (el póster es un `background-image` de una capa con `display: none`). Excepción consciente a la regla 4
+  (`LazyVideo`): este video no espera a acercarse a la pantalla, porque es el primer pantallazo, pero sigue sin fuente en el HTML.
+- **Pesos actuales** (Fase 7): horizontal 298,8 KB (AV1) / 455,0 KB (H.264); vertical 193,2 KB (AV1) / 308,0 KB (H.264);
+  pósters 0,8 (horizontal) y 1,0 KB (vertical). Cuando se pide, un móvil descarga ≈ 193 KB (vertical AV1) y Safari sin AV1,
+  ≈ 308 KB; con red lenta no se pide (ver abajo).
+- **Cuándo se ve el video** (Fase 7, correcciones del centinela; Brave, navegador caliente, pestaña nueva sin caché, red
+  emulada por CDP, 3 cargas por caso). Plazo de arranque: 2,5 s desde el primer pintado.
+
+  | Caso | Primer pintado (= LCP, logo) | Video pedido | Primer fotograma del video | Resultado |
+  |---|---|---|---|---|
+  | 1440 px, cable (5 Mb/s, 28 ms) | 0,52 s | 0,99–1,02 s | 1,18–1,21 s | Video; póster desenfocado ≈ 0,7 s |
+  | 1440 px, 4G lento (1,6 Mb/s, 150 ms) | 1,32–1,37 s | 2,80–2,83 s | 3,34–3,36 s | Video; póster ≈ 2 s |
+  | 375 px, CPU 4×, cable | 1,03–1,06 s | 2,00–2,02 s | 2,19–2,22 s | Video; póster ≈ 1,2 s |
+  | 375 px, CPU 4×, 4G lento | 1,79–1,87 s | 3,27–3,31 s | 3,78–3,82 s | Video; póster ≈ 2 s |
+  | 375 px, CPU 4×, 3G rápido (1,44 Mb/s, 563 ms) | 2,59–2,77 s | 4,24–4,36 s | 5,22–5,39 s | Casi nunca: video en 1 de 6 cargas; en el resto el plazo vence 15–100 ms antes y la intro es el póster y el desvanecimiento. En otras tandas (verificador), el primer fotograma llega pasados 2,5 s y no hay intro |
+  | 375 px, CPU 4×, 3G lento (500 kb/s, 2 s) | 7,35–7,41 s | — | — | Sin intro: el primer fotograma llega pasados 2,5 s y la capa se quita antes de pintarse |
+
+  Con el plazo anterior (1,5 s desde el script en línea), en el móvil con CPU 4× el video no llegaba nunca. En todos los casos
+  el LCP es el logo, el video se pide después del primer pintado y la página termina sin `inert` ni capa.
+- **LCP con la intro:** el LCP **sigue siendo el logo**. El póster no compite: Chrome cuenta una imagen ampliada por su tamaño
+  intrínseco (≤ 192×108 = 20 736 px), la mitad que el logo más pequeño (≈ 39 700 px a 320 px de ancho; 57 225 px a 375 px), y
+  su entropía es muy baja (≈ 1 KB a pantalla completa). En la primera versión medía 320×180 (57 600 px), más que el logo a
+  375 px: se redujo para que el margen no dependa del filtro de entropía de Chrome. Se muestra con `filter: blur(12px)`, que no
+  cambia su tamaño intrínseco. Los fotogramas del video (la fuente se asigna después del primer pintado) tampoco pasan a ser el
+  LCP: medido en el navegador (`largest-contentful-paint`: un solo candidato, `logo-720.avif`, a 375 y a 1440 px, en las 18
+  cargas de la tabla anterior) y en las ejecuciones de Lighthouse de abajo (`lcp-breakdown-insight`: `h1 > picture > img`,
+  `logo-720.avif`). Si un cambio futuro lo convirtiera en el LCP, la intro no cumpliría esta página.
+- **Navegador recién abierto** (C-2 del centinela y A-2 de la verificación de la Fase 7). El video se pide siempre después del
+  primer pintado (C-2; 36/36 cargas en frío del verificador). Pero la **capa** sí costaba en frío; no es ruido:
+  - **Medido por el verificador** con la capa `fixed`: Brave nuevo en cada carga, 6 + 6 cargas, sin solapamiento. Primer pintado
+    (= LCP):
+    - 1440 px: +0,38 s (medianas 1,82 frente a 1,44 s sin intro);
+    - 375 px con CPU 4×: +0,12 s (1,83 frente a 1,70 s);
+    - lo mismo sin video.
+  - **Origen:** ≈ 0,1 s de la capa con el póster y ≈ 0,2–0,3 s de quitar el aislamiento del hero y elevar el logo sobre una capa
+    fija con elementos fijos debajo (el navegador compone capas aparte). Con el navegador caliente, sin diferencia.
+  - **Cumplía 05:** LCP ≤ 2,02 s y siempre el logo.
+  - **Mejora:** la capa pasa a `absolute` (`100lvh`, al principio de la página; `fixed` solo al desvanecerse) y la navbar y WhatsApp no se pintan mientras
+    está opaca (03). El logo sigue siendo el real, en su sitio (el mismo rectángulo en todas las cargas), y el hero sigue sin
+    aislamiento durante la intro. Medido tras la mejora, con la app y el video normales y 6 + 6 cargas alternas:
+
+    | Navegador | Viewport | Con intro (mediana) | Sin intro (mediana) | Diferencia |
+    |---|---|---|---|---|
+    | Frío (Brave nuevo en cada carga) | 1440 px | 1,53 s [1,39–1,66] | 1,47 s [1,33–2,11] | +0,06 s |
+    | Frío (Brave nuevo en cada carga) | 375 px, CPU 4× | 1,75 s [1,73–1,79] | 1,68 s [1,67–1,82] | +0,07 s |
+    | Caliente (contexto nuevo) | 1440 px | 0,16 s | 0,16 s | Ninguna |
+    | Caliente (contexto nuevo) | 375 px, CPU 4× | 0,19 s | 0,19 s | Ninguna |
+
+    LCP = logo en todas. En tandas de atribución con CSS inyectado (app bloqueada), la capa `fixed` costaba +0,25 a +0,83 s
+    a 1440 px según la tanda; la `absolute` sin fijos debajo, −0,01 a +0,13 s.
+  - Sigue como punto a vigilar en R-7 (dispositivos reales).
+- **`pnpm lhci` con la intro activa** (la configuración del repo no emula reduced-motion y Lighthouse empieza cada ejecución con
+  el almacenamiento vacío, así que **la intro se muestra en cada ejecución**: se pide `intro-portrait.av1.mp4` a ≈ 260–300 ms,
+  después del primer pintado observado, ≈ 175–215 ms). Fase 7 tras los ajustes de la verificación (capa `absolute`, respaldo de
+  Paint Timing), 2 series × 3 ejecuciones, `benchmarkIndex` 1 486–1 938: **0 aserciones fallidas**; rendimiento 0,99–1,
+  accesibilidad, buenas prácticas y SEO 1; LCP 1 504–1 507 ms, TBT 14–94 ms (medianas 51 y 83), CLS 0,0018, Speed Index
+  1,5–1,7 s; el elemento LCP es el logo (`h1 > picture > img`, `logo-720.avif`) en las 6. Diagnóstico sin intro en la misma
+  sesión (`--force-prefers-reduced-motion`, con GPU): rendimiento 0,99–1, LCP 1 506–1 511 ms, TBT 31–116 ms (mediana 52),
+  CLS 0,0013, 0 fallos. Las tareas largas son las mismas en los dos casos (análisis del HTML y estilo, ≈ 130–165 ms, e `index-*.js`): la
+  intro no añade ninguna (el video se decodifica fuera del hilo principal y el desvanecimiento es solo `opacity`).
+  El TBT varía entre series más que entre variantes (Fase 6: 3–47 ms; primera medición de la Fase 7: medianas 124 y 144 ms).
+- **Destellos (WCAG 2.3.1):** analizado sobre los 99 fotogramas del derivado horizontal (64×36, luminancia relativa): la
+  luminancia media sube de forma gradual de 0,047 a 0,22 y baja a ≈ 0,15–0,17 (como mucho 0,021 de un fotograma al siguiente);
+  una sola transición ≥ 0,1 en toda la intro (ningún par opuesto, muy lejos de 3 destellos por segundo), y el rojo saturado
+  crece de forma monótona (0 → 92 % de la pantalla en ≈ 3 s), sin parpadear.
+
 ## Reglas
 
 1. **Prerender** de toda la página (ver [02-arquitectura.md](02-arquitectura.md#build-y-prerender-ssg)): contenido visible sin JS
@@ -93,7 +171,7 @@ En local, `pnpm lhci` necesita un navegador Chromium. Si no hay Chrome instalado
    y `width`/`height` declarados. Nunca usa `loading="lazy"`.
 3. Imágenes del **primer pantallazo** (logo del hero, logo de la navbar): sin `loading="lazy"`, con `width`/`height`.
    **Todas las demás**: `loading="lazy"`, `decoding="async"` y `width`/`height` declarados (sin CLS).
-4. **Videos** (`ui/LazyVideo`): `preload="none"` y **ni póster ni fuente** en el HTML inicial (el atributo `poster` no admite carga
+4. **Videos** (`ui/LazyVideo`; para el video de la intro, ver «Video de la intro»): `preload="none"` y **ni póster ni fuente** en el HTML inicial (el atributo `poster` no admite carga
    diferida). Con IntersectionObserver (`rootMargin` ≥ 300 px), como `hydrateVideo` + `initDeferredMedia` de Gustavo
    (`index.html:660-716`), se asigna el póster y la fuente, pero **sin** llamar a `load()` al acercarse (en Chromium fuerza la
    petición del archivo aunque `preload` sea `none`), salvo con `autoplay`: entonces se llama a `load()` y se reproduce

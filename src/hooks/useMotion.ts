@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { whenIdle } from '@/hooks/idle'
 import { REDUCED_MOTION_QUERY, usePrefersReducedMotion } from '@/hooks/useMediaQuery'
+import { isJsLate } from '@/lib/hydration'
 import { prefersSaveData } from '@/lib/save-data'
 
 /**
@@ -120,13 +121,14 @@ export function loadMotionComponents(): Promise<void> {
 /**
  * Decide, tras hidratar, si se carga GSAP (solo en el navegador, dentro de efectos):
  * - con reduced-motion no hace nada (los componentes ya están en modo estático);
- * - con `saveData`, no se descarga: modo estático definitivo (`skipped`);
+ * - con `saveData`, o si la app arrancó tarde (la red de seguridad ya mostró el contenido; src/lib/hydration.ts),
+ *   no se descarga: modo estático definitivo (`skipped`);
  * - si no, arranca el tiempo límite y pide el fragmento en el primer momento libre.
  */
 export function scheduleMotionLoad(): void {
   if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return
   if (state.status !== 'idle') return
-  if (prefersSaveData()) {
+  if (prefersSaveData() || isJsLate()) {
     update({ status: 'skipped' })
     return
   }

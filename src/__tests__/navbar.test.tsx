@@ -170,6 +170,16 @@ describe('Navbar · menú móvil', () => {
     expect(tokens.indexOf('focus:px-4')).toBeGreaterThan(tokens.indexOf('focus:not-sr-only'))
   })
 
+  it('el SkipLink con foco aparece debajo de la navbar, sin tapar el monograma (O-2 de la Fase 7)', () => {
+    const { container } = renderApp()
+    const skip = screen.getByRole('link', { name: ui.skipToContent })
+    const tokens = skip.className.split(/\s+/)
+    // Navbar de `h-18` (4,5 rem): el enlace empieza 0,5 rem por debajo (`top-20` = 5 rem).
+    expect(container.querySelector('header .h-18')).not.toBeNull()
+    expect(tokens).toContain('focus:top-20')
+    expect(tokens.some((token) => /^focus:top-(?!20$)/.test(token))).toBe(false)
+  })
+
   it('abrir y cerrar varias veces no deja restos', () => {
     const { toggle, container } = renderApp()
     for (let i = 0; i < 3; i++) {

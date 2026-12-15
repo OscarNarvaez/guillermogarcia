@@ -19,7 +19,8 @@ export function WhatsAppButton() {
   if (!link) return null
 
   return (
-    <div className="fixed right-6 bottom-6 z-40">
+    // `data-intro-hide`: no se pinta mientras la capa de la intro está opaca (src/index.css).
+    <div data-intro-hide="" className="fixed right-6 bottom-6 z-40">
       <ExternalLink
         link={link}
         label={`${ui.contactUs} ${ui.contactUsChannel} ${ui.opensInNewTab}`}

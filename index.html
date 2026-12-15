@@ -10,6 +10,97 @@
         var root = document.documentElement
         if (!root.hasAttribute('data-hydrated')) root.classList.remove('js')
       }, 4000)
+      // Intro del volcán (src/lib/intro.ts; 03, «Pantalla de carga»): se decide antes del primer pintado. Una vez
+      // por sesión, sin reduced-motion, sin saveData (la misma lectura que src/lib/save-data.ts), sin ancla en la
+      // URL y con la pestaña visible. Si el primer fotograma llega pasados 2,5 s (red lenta), no se muestra. Red de
+      // seguridad, aunque la app no hidrate, con plazos desde el primer pintado (la entrada `paint` de Paint Timing;
+      // sin Paint Timing, el primer fotograma; si la entrada no llega en 1 s, ese momento): termina si a 2,5 s el
+      // video no se reproduce, siempre a 6,2 s, y con cualquier tecla, clic, rueda, gesto o desplazamiento. Las
+      // teclas que desplazan solo la saltan.
+      ;(function () {
+        var root = document.documentElement
+        var connection = navigator.connection
+        if (
+          location.hash ||
+          document.visibilityState === 'hidden' ||
+          !window.matchMedia ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches ||
+          (connection && connection.saveData === true)
+        )
+          return
+        try {
+          if (sessionStorage.getItem('ggr-intro') === '1') return
+          sessionStorage.setItem('ggr-intro', '1')
+        } catch (error) {
+          // Sin sessionStorage: se muestra, como mucho, una vez por carga.
+        }
+        var events = ['keydown', 'click', 'wheel', 'touchmove', 'scroll']
+        function end(now) {
+          var list = root.classList
+          if (!list.contains('intro') || list.contains('intro-out')) return
+          for (var i = 0; i < events.length; i++) removeEventListener(events[i], skip, true)
+          if (now) {
+            // Aún sin pintar: se quita sin desvanecimiento (lo primero que se pinta es la página).
+            list.remove('intro', 'intro-playing')
+            return
+          }
+          list.add('intro-out')
+          var layer = document.getElementById('intro-volcan')
+          if (layer) layer.setAttribute('inert', '')
+          setTimeout(function () {
+            list.remove('intro', 'intro-out', 'intro-playing')
+            if (layer) layer.removeAttribute('inert')
+          }, 900)
+        }
+        function skip(event) {
+          if (event.type === 'keydown') {
+            if (/^(Shift|Control|Alt|Meta)$/.test(event.key)) return
+            // Salta la intro y nada más: estas teclas desplazarían la página bajo la capa. Tab sí sigue su
+            // curso (lleva al SkipLink).
+            if (/^( |Spacebar|PageUp|PageDown|Home|End|Arrow(Up|Down|Left|Right))$/.test(event.key))
+              event.preventDefault()
+          }
+          end()
+        }
+        root.classList.add('intro')
+        for (var i = 0; i < events.length; i++)
+          addEventListener(events[i], skip, { capture: true, passive: events[i] !== 'keydown' })
+        function start(paint) {
+          if (root.hasAttribute('data-intro-paint')) return
+          root.setAttribute('data-intro-paint', String(Math.round(paint)))
+          var elapsed = performance.now() - paint
+          setTimeout(function () {
+            if (!root.classList.contains('intro-playing')) end()
+          }, 2500 - elapsed)
+          setTimeout(function () {
+            end()
+          }, 6200 - elapsed)
+        }
+        requestAnimationFrame(function () {
+          // Primer fotograma (corre justo antes de pintarlo): si ya pasó el plazo de arranque, ni el video ni la
+          // app llegarían a tiempo. Se quita antes de pintarse.
+          var frame = performance.now()
+          if (frame > 2500) return end(true)
+          var Observer = window.PerformanceObserver
+          var types = Observer && Observer.supportedEntryTypes
+          if (!types || types.indexOf('paint') === -1) return start(frame)
+          var observer = new Observer(function (list) {
+            var entries = list.getEntries()
+            if (!entries.length) return
+            observer.disconnect()
+            start(entries[0].startTime)
+          })
+          observer.observe({ type: 'paint', buffered: true })
+          // Respaldo a 1 s: con CPU lenta el aviso del observador se retrasa, pero la entrada ya está en la línea de
+          // tiempo; si no hay entrada (Paint Timing anunciado pero sin entregarla), los plazos cuentan desde ahora y no
+          // desde el fotograma, que en un móvil lento va ≈ 1 s por delante del pintado. Nunca queda la página tapada.
+          setTimeout(function () {
+            observer.disconnect()
+            var entry = performance.getEntriesByType('paint')[0]
+            start(entry ? entry.startTime : performance.now())
+          }, 1000)
+        })
+      })()
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#064729" />

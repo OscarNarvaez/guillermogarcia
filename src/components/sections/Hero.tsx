@@ -25,17 +25,22 @@ export const HERO_LOGO_SIZES = '(min-width: 688px) 640px, calc(100vw - 48px)'
  * - El CTA no pasa del ancho disponible (`max-w-full`): con el texto al 200 % en 320–375 px, su texto se parte
  *   (`wrap-anywhere`, solo si una palabra no cabe) y la flecha baja de línea antes que desbordar (C-2 del centinela de la Fase 6).
  * - Sin video de fondo en la v1 (como añadirlo: 02-arquitectura, «Cómo cargar contenido real»).
+ * - Pantalla de carga (VolcanoIntro): mientras la clase `intro` está en `<html>`, src/index.css quita el
+ *   aislamiento del hero (`data-hero`) y sube el logo (`data-hero-logo`) por encima de la capa del volcán, en su
+ *   sitio de siempre: se ve desde el primer pintado y no se mueve al terminar. Por eso el bloque del contenido es
+ *   `relative` (sin `z-index`): se pinta por encima del fondo también sin el aislamiento.
  */
 export function Hero() {
   const reducedMotion = usePrefersReducedMotion()
   return (
     <section
       id={heroId}
+      data-hero=""
       className="relative isolate flex min-h-[88svh] flex-col items-center justify-center overflow-hidden bg-cream px-6 pt-28 pb-24 md:min-h-svh"
     >
       <AuroraBackdrop />
-      <div className="flex w-full max-w-160 flex-col items-center text-center">
-        <h1 className="w-full">
+      <div className="relative flex w-full max-w-160 flex-col items-center text-center">
+        <h1 data-hero-logo="" className="w-full">
           <BrandLogo sizes={HERO_LOGO_SIZES} priority className="block h-auto w-full" />
         </h1>
         <RevealText

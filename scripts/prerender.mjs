@@ -3,6 +3,7 @@
 // `vite build --ssr src/entry-server.tsx --outDir dist-ssr` (servidor → dist-ssr/).
 // docs/wiki/02-arquitectura.md#build-y-prerender-ssg
 
+import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { buildDate, saveBuildDate } from './build-date.mjs'
 
@@ -55,3 +56,15 @@ await writeFile(DIST_INDEX, html)
 console.log(
   `prerender: dist/index.html (${Buffer.byteLength(html)} B, app ${appHtml.length} caracteres)`,
 )
+
+// CSP futura (02, «Contenido visible sin JS»): el script en línea del <head> (clase `js`, red de seguridad e intro
+// del volcán) solo se admitiría por hash, nunca con `unsafe-inline`. Se calcula sobre el texto exacto del build,
+// porque cualquier cambio de espacios o comentarios lo invalida; el valor vigente está en 02 (lo comprueba
+// intro-inline.test.ts). Los <script type="application/ld+json"> no se ejecutan y no necesitan hash.
+for (const [, attributes = '', code = ''] of html.matchAll(
+  /<script\b([^>]*)>([\s\S]*?)<\/script>/gi,
+)) {
+  if (/\ssrc\s*=|application\/ld\+json/i.test(attributes) || !code.trim()) continue
+  const hash = createHash('sha256').update(code, 'utf8').digest('base64')
+  console.log(`prerender: CSP script-src 'sha256-${hash}' (script en línea del <head>)`)
+}

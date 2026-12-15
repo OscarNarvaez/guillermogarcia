@@ -25,16 +25,17 @@ src/
   config/site.ts       # datos de campaña: dominio, WhatsApp, redes, SEO, cargo
   content/*.ts         # textos e imágenes de cada sección (tipados) + ui.ts (etiquetas de interfaz)
   components/
-    layout/            # Navbar, Footer, WhatsAppButton, SkipLink
+    layout/            # VolcanoIntro (pantalla de carga), Navbar, Footer, WhatsAppButton, SkipLink
     sections/          # Hero, QuienSoy, Propuestas, ComoVotar, SalaPrensa
     ui/                # piezas propias reutilizables (Carousel, LazyVideo, EmbedFacade…)
     reactbits/         # componentes de React Bits incluidos en el repo (ver 04)
   hooks/               # useMediaQuery (usePrefersReducedMotion), useInView, useAuroraMount, useMotion, idle…
-  lib/                 # utilidades (sin efectos al importarse): palette.ts, pending.ts, site-url.ts, save-data.ts, seo.ts, structured-data.ts…
+  lib/                 # utilidades (sin efectos al importarse): palette.ts, pending.ts, site-url.ts, save-data.ts, intro.ts, seo.ts, structured-data.ts…
   __tests__/           # pruebas
-scripts/               # optimize-images, prerender, postbuild, build-date, check-size (+ json-ld, js-only-controls, vite-entries)
+scripts/               # optimize-images, optimize-video, prerender, postbuild, build-date, check-size (+ json-ld, js-only-controls, intro-layer, media-info, vite-entries)
 assets-src/brand/      # originales de marca (no se publican; no se editan)
-public/                # estáticos publicados tal cual (img derivadas, favicons)
+assets-src/video/      # original del video de la intro (videoOriginal.mp4; no se publica; no se edita)
+public/                # estáticos publicados tal cual (img derivadas, favicons, video/ de la intro)
 docs/wiki/             # esta wiki
 docs/reportes/         # reportes del centinela y del verificador
 ```
@@ -69,7 +70,8 @@ Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, redes
 4. Videos → `public/video/` en MP4 (H.264), con póster en WebP y subtítulos WebVTT en español (obligatorios, WCAG 1.2.2).
 5. Dominio → `site.ts` (`domain`). El build genera `CNAME`, `robots.txt` y `sitemap.xml` automáticamente.
 6. Foto del candidato para el JSON-LD (`Person.image`) → `site.ts` (`portrait`). Mientras sea `null`, el JSON-LD no lleva foto (nunca el logo).
-7. **Video de fondo del hero** (Gustavo tenía uno): la v1 **no** lo tiene ni lo prepara (no hay campo en `content/hero.ts`, para no
+7. **Video de la pantalla de carga (intro del volcán)**: ver «Video de la intro» (abajo) y el README.
+8. **Video de fondo del hero** (Gustavo tenía uno): la v1 **no** lo tiene ni lo prepara (no hay campo en `content/hero.ts`, para no
    dejar código muerto; C-10 del centinela de la Fase 6). Añadirlo es una tarea propia, que pasa por el verificador: un campo
    `video` en `content/hero.ts` (MP4 H.264 en `public/video/`, póster WebP, medidas reales y subtítulos si tiene voz), detrás del
    logo y del velo `cream` (01: el logo siempre sobre claro), con `ui/LazyVideo` (sin póster ni fuente en el HTML; 05, regla 4),
@@ -135,16 +137,44 @@ bajo `.js [data-anim-pending] { visibility: hidden; }`. Sin JS, todo el contenid
 
 El segundo y último estado oculto permitido es el de los **controles que solo funcionan con JS** (flechas, pausa y puntos de los
 carruseles, botones «Reproducir» y la hamburguesa del menú móvil, cuya alternativa sin JS es la navegación del footer): llevan el atributo `data-requires-js` y el CSS los oculta con
-`html:not(.js) [data-requires-js] { display: none; }`, es decir, sin JS o cuando la red de seguridad quita `js`. Nunca marca
+`html:not(.js) [data-requires-js] { display: none; }`, es decir, sin JS o cuando la red de seguridad quita `js` (hasta que la app arranca). Nunca marca
 contenido: dentro no puede haber texto visible ni etiquetas como `<h3>`, `<p>`, `<img>` o `<a>` (lo comprueba **D-7**). Sin esos
 controles, los rieles de los carruseles muestran su barra de desplazamiento (`html:not(.js) [data-carousel-track]`).
 
+**Intro del volcán (Fase 7):** el mismo script en línea decide, **antes del primer pintado**, si se muestra la pantalla de carga
+(03, «Pantalla de carga»): una vez por sesión (`sessionStorage`), sin reduced-motion, sin `saveData`, sin ancla en la URL y con la
+pestaña visible. Si se muestra, pone la clase `intro` en `<html>` (el CSS, que bloquea el pintado, muestra la capa desde el primer
+fotograma: sin parpadeo de la página) y es también su red de seguridad, aunque la app no hidrate. Sus plazos cuentan **desde el
+primer pintado**, no desde el script: la entrada `paint` de Paint Timing; sin Paint Timing, su primer `requestAnimationFrame`; y si el
+observador no avisa en 1 s desde ese fotograma (respaldo; A-1 de la verificación de la Fase 7), la entrada `paint` de la línea de
+tiempo (con CPU lenta el aviso se retrasa, pero la entrada ya está) o, si no la hay, ese momento. No el fotograma: con CPU 4× va
+≈ 1 s por delante del pintado y el plazo del video quedaría recortado.
+Lo anota en `data-intro-paint`, que es lo que espera la app para pedir el video, así que tampoco ella se queda esperando.
+Así, en red lenta lo primero que se ve nunca es la capa ya desvaneciéndose (C-5 del centinela de la Fase 7). La termina si a 2,5 s del primer pintado el video
+no se reproduce (la app pone `intro-playing`), siempre a 6,2 s del primer pintado (plazo + video + holgura), y con cualquier tecla,
+clic, rueda, gesto o desplazamiento. Las teclas que desplazarían la página bajo la capa (Espacio, flechas, Re Pág/Av Pág,
+Inicio/Fin) solo la saltan (`preventDefault`; su listener no es pasivo); Tab sigue su curso y lleva al SkipLink. La app
+(`layout/VolcanoIntro` y `src/lib/intro.ts`) solo reproduce el video, vuelve inerte el resto y restaura el foco; las dos partes
+comparten el protocolo de clases (`intro`, `intro-playing`, `intro-out`), el atributo `data-intro-paint` y las constantes (una
+prueba exige que coincidan). El
+script no puede importar módulos: replica la lectura de `saveData` de `src/lib/save-data.ts` (`connection.saveData === true`), y
+la app la repite con el helper al hidratar, así que no pueden divergir (C-9 de la Fase 6 se mantiene). Es JavaScript inline
+mínimo (ES5) y cuenta en el JS inicial de D-5.
+
 **Red de seguridad:** el mismo script en línea programa un `setTimeout` de 4 s que quita la clase `js` si `<html>` todavía no tiene
-el atributo `data-hydrated`. `entry-client.tsx` pone ese atributo al empezar a hidratar. Así, si el bundle no carga
-(error de red, JS bloqueado a medias), el contenido marcado vuelve a ser visible.
+el atributo `data-hydrated`. `entry-client.tsx` pone ese atributo al empezar a hidratar (`markAppStarted`, `src/lib/hydration.ts`).
+Así, si el bundle no carga (error de red, JS bloqueado a medias), el contenido marcado vuelve a ser visible. **Si la app arranca
+después** (red muy lenta, p. ej. 3G lento en zonas rurales: la red de seguridad vence a ≈ 6 s y la app hidrata a ≈ 11 s), vuelve a
+poner `js` con el atributo `data-js-late`: los controles `data-requires-js` («Abrir menú», flechas, puntos y pausa) reaparecen,
+y el contenido ya visible no parpadea, porque `data-anim-pending` solo se oculta con `.js:not([data-js-late])` y las entradas
+quedan en modo estático, sin pedir GSAP (C-6 del centinela de la Fase 7; `hydration-late.test.tsx`).
 
 **CSP futura:** si se añade una Content-Security-Policy, el script en línea se admitirá por **hash** (`sha256-…`), calculado en el build
-(`scripts/prerender.mjs`), porque cualquier cambio de espacios o comentarios lo invalida. Nunca con `unsafe-inline`.
+(`scripts/prerender.mjs` lo escribe en la salida de `pnpm build`), porque cualquier cambio de espacios o comentarios lo invalida.
+Nunca con `unsafe-inline`. **Hash vigente** del script en línea del `<head>` (clase `js`, red de seguridad e intro del volcán;
+Fase 7): `script-src 'sha256-lkCBfa9sjfEcmwLsXCDskbkwus+EPkJ9ZA0Bn4a9fUs='`. Una prueba (`intro-inline.test.ts`) exige que
+este valor coincida con el script de `index.html`: si se cambia el script, hay que actualizarlo aquí. El JSON-LD
+(`application/ld+json`) no se ejecuta y no necesita hash.
 GitHub Pages no permite cabeceras HTTP propias: la CSP solo podría ir en `<meta http-equiv="Content-Security-Policy">`, donde
 `frame-ancestors` (impedir que otro sitio encuadre este), `report-uri` y `sandbox` **no funcionan**. Para esas directivas haría
 falta un CDN o proxy delante que añada cabeceras.
@@ -159,7 +189,10 @@ Dominios de terceros que tendría que admitir (Fase 4; todo lo demás, `'self'`)
 - El reproductor carga por su cuenta recursos de Google (`googlevideo.com`, `gstatic.com`, `i.ytimg.com`, entre otros) **dentro del iframe**: los
   rige la política de YouTube, no la del sitio, así que no hace falta añadirlos.
 - Facebook no necesita nada: no hay SDK ni iframe, solo un enlace externo (los enlaces no están sujetos a la CSP).
-- El video propio (`media-src`) y los subtítulos se sirven desde el propio sitio (`'self'`).
+- El video propio (`media-src`) y los subtítulos se sirven desde el propio sitio (`'self'`), también los de la intro del volcán
+  (`media-src 'self'`) y sus pósters (`img-src 'self'`). Los pósters van en un atributo `style` (`background-image`), como otros
+  estilos en línea que ya genera el prerender (`--spotlight-card-*`, el ruido de SpotlightCard): una CSP que los admita necesita
+  `style-src-attr` con `'unsafe-inline'` (o `'unsafe-hashes'` con sus hashes); no cambia nada respecto a la Fase 6.
 - Si se añade otro proveedor de embebidos, se amplía esta tabla.
 
 ### Licencias de terceros
@@ -167,6 +200,33 @@ Dominios de terceros que tendría que admitir (Fase 4; todo lo demás, `'self'`)
 El build de cliente **conserva** los comentarios `@license`/`@preserve` de las dependencias (React MIT, GSAP Standard License, que exige
 no quitar sus avisos). Lo comprueba D-5: debe haber al menos un aviso de licencia en `dist/assets` y cada chunk con código de GSAP
 debe conservar el suyo (`gsap.com/standard-license`). La licencia de GSAP es **propietaria** (Webflow), aunque gratuita y compatible con el sitio.
+
+## Video de la intro
+
+- **Original:** `assets-src/video/videoOriginal.mp4` (volcán de dibujo animado, 4,23 s, 1920×1080, 30 fps, con audio; 8,7 MB).
+  Es una **copia** del material del cliente; no se edita ni se publica (I-8), como el PNG del logo.
+- **Derivados** (`public/video/`, versionados; los genera **solo** `pnpm video`, `scripts/optimize-video.mjs`): recorte a 3,3 s,
+  sin audio, sin metadatos, `faststart` y 30 fps.
+
+  | Archivo | Medidas | Códec | Para |
+  |---|---|---|---|
+  | `intro-landscape.av1.mp4` / `.h264.mp4` | 1280×720 | AV1 / H.264 High | Pantallas en horizontal |
+  | `intro-portrait.av1.mp4` / `.h264.mp4` | 540×960 (recorte centrado 9:16) | AV1 / H.264 High | Pantallas en vertical |
+  | `intro-poster-landscape.webp` / `-portrait.webp` | 192×108 / 108×192 | WebP | Primer fotograma, desenfocado (CSS) mientras llega el video |
+
+- **Formatos:** **AV1** primero, el más ligero (≈ 35–40 % menos que H.264), que decodifican Chrome, Edge, Opera y Firefox en
+  cualquier equipo (por software) y Safari 17+ con decodificador AV1 por hardware; **H.264 High** de respaldo, que reproduce
+  cualquier navegador, incluido todo Safari/iOS. La app elige con `canPlayType` y la orientación (`src/content/intro.ts`), como
+  haría `<source>`, pero sin dejar las fuentes en el HTML. VP9 no se publica: no amplía la compatibilidad (quien decodifica VP9
+  también decodifica AV1, y Safari sin AV1 usa H.264) y añadiría peso al repo.
+- **ffmpeg:** no es una dependencia del proyecto. `pnpm video` lo obtiene con `pnpm dlx --package=ffmpeg-static@5.3.0
+  --allow-build=ffmpeg-static`: un entorno temporal, fuera de `package.json` y del lockfile, así que el CI (que no regenera los
+  derivados, porque están versionados) no descarga nada. `ffmpeg-static` necesita su script de instalación (descarga el binario
+  de ffmpeg 6.1.1 con libaom, libx264 y libwebp), y pnpm bloquea los scripts de instalación salvo los autorizados: se autoriza
+  **solo** para esa ejecución con `--allow-build`, sin tocar `pnpm-workspace.yaml`. Alternativa: la variable `FFMPEG_PATH` (o un
+  `ffmpeg` en el `PATH`). Una devDependency, aunque fuera opcional, se instalaría en cada `pnpm install --frozen-lockfile` del CI
+  (≈ 80 MB).
+- Presupuestos y LCP: [05-rendimiento.md](05-rendimiento.md#video-de-la-intro). Comportamiento: 03, «Pantalla de carga».
 
 ## Despliegue
 
@@ -185,6 +245,7 @@ debe conservar el suyo (`gsap.com/standard-license`). La licencia de GSAP es **p
 | `typecheck` | `tsc` sin emitir archivos |
 | `test` | Vitest (una sola ejecución) |
 | `images` | Regenera los derivados de imagen desde `assets-src/` |
-| `size` | Comprobaciones sobre `dist/`: presupuestos de [05-rendimiento.md](05-rendimiento.md) (D-5), HTML sin contenido oculto ni iframes (D-7), estructura del prerender (D-8) y `404.html` autónoma (D-7 y D-8) |
+| `video` | Regenera los derivados de la intro del volcán desde `assets-src/video/` (ffmpeg con `pnpm dlx`; ver «Video de la intro») |
+| `size` | Comprobaciones sobre `dist/`: presupuestos de [05-rendimiento.md](05-rendimiento.md) (D-5, también los del video de la intro), HTML sin contenido oculto ni iframes y capa de la intro sin contenido ni fuente (D-7), estructura del prerender (D-8) y `404.html` autónoma (D-7 y D-8) |
 | `lhci` | Lighthouse CI sobre `dist/` con las aserciones de la wiki |
 | `check` | `lint` + `typecheck` + `test` + `build` + `size` (puerta mínima de calidad) |

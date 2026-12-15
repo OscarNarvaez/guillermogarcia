@@ -68,13 +68,46 @@ solo cuando un componente de la lista los necesita.
 6. **El elemento LCP (logo del hero) nunca empieza oculto ni animado.** Las entradas solo se aplican a elementos secundarios.
 7. **Nada oculto sin JS:** el HTML prerenderizado no puede llevar contenido con `opacity: 0`, `visibility: hidden` ni la clase `invisible`
    como estado inicial. El estado oculto previo a una entrada se marca con el atributo `data-anim-pending`, que el CSS solo oculta
-   bajo `.js` (ver [02-arquitectura.md](02-arquitectura.md#contenido-visible-sin-js)). El único otro estado oculto del HTML inicial
+   bajo `.js` y sin `data-js-late` (ver [02-arquitectura.md](02-arquitectura.md#contenido-visible-sin-js)): si la app arranca
+   después de la red de seguridad de 4 s, vuelve a poner `js` para que reaparezcan los controles, pero el contenido ya visible no
+   se oculta de nuevo y las entradas quedan sin animación. El único otro estado oculto del HTML inicial
    es `data-requires-js`, y solo para **controles** que no funcionan sin JS (flechas, pausa, puntos, «Reproducir» y la hamburguesa
    del menú móvil), nunca para
    contenido; se ocultan solo **sin** la clase `js` (02, D-7). El componente quita el atributo cuando empieza su animación,
    y **de inmediato** si hay `prefers-reduced-motion: reduce`. El HTML estático lo comprueba **D-7** y la retirada con reduced-motion,
    **T-11** (ver 06). Los elementos ocultos por **estado de interfaz** (overlay del menú cerrado, diapositivas inactivas, contenido
    de pestañas) usan el atributo `hidden`, `inert` o no se renderizan; nunca la clase `invisible`.
+
+## Excepción: pantalla de carga (intro del volcán)
+
+Decisión del cliente (2026-12-14, Fase 7; comportamiento en [03-secciones.md](03-secciones.md#pantalla-de-carga-intro-del-volcán)).
+Es la **única** excepción a las reglas 3 y 4 (duraciones ≤ 800 ms) y al «nunca exagerado»: un **video a pantalla completa**
+de 3,3 s, un fundido de entrada del video de 250 ms y un desvanecimiento de 0,9 s. No es un componente de React Bits ni usa
+ninguna librería de animación (I-10 no cambia): es un `<video>`, una transición CSS de `opacity` y una animación CSS de
+`opacity` (`@keyframes intro-out` de `src/index.css`). Condiciones, todas obligatorias:
+
+1. **Una vez por sesión** (`sessionStorage`), decidida antes del primer pintado por el script en línea de `index.html`.
+2. **Nunca** con `prefers-reduced-motion: reduce` (regla 5), con `saveData`, sin JS, con un ancla en la URL ni con la pestaña
+   oculta; y se retira, con el mismo desvanecimiento, si el video no se reproduce a 2,5 s del **primer pintado** (no se pide si
+   ya no da tiempo: menos de 0,4 s de margen).
+3. **Duración acotada** por plazo de arranque + video + desvanecimiento: como mucho 2,5 s de espera con el póster desenfocado,
+   3,3 s de video (≤ 3,4 s, D-5) y 0,9 s de desvanecimiento; tope de 6,2 s visible desde el primer pintado. Puede pasar de 5 s:
+   WCAG 2.2.2 se cumple con el mecanismo para detenerla (condición 4), visible y disponible desde el primer fotograma.
+4. **Siempre se puede saltar:** botón visible «Saltar» (foco `focus-dual`, 01) y cualquier tecla, clic, rueda, gesto o
+   desplazamiento. La tecla solo salta la intro: las que desplazan (Espacio, flechas, Re Pág/Av Pág, Inicio/Fin) no mueven la
+   página; Tab lleva al SkipLink.
+5. **Regla 6:** el logo del hero (LCP) no empieza oculto ni se anima: se ve por encima de la capa desde el primer pintado, en su
+   posición, y no se mueve al terminar. Ninguna otra entrada cambia. La navbar y WhatsApp, tapados por la capa, no se pintan
+   mientras está opaca y aparecen al empezar el desvanecimiento, debajo de ella: no es una animación de entrada.
+6. **Regla 7:** la capa está en el HTML pero solo se muestra con la clase `intro`; sin JS no hay intro y no se oculta contenido.
+   Su estado oculto (`display: none` sin la clase) es el contrario de los de la regla 7: tapa la página **solo con JS**, y la red
+   de seguridad del script en línea la retira siempre (D-7 lo comprueba: capa sin contenido y video sin fuente).
+7. **Regla 1:** el fundido del video y el desvanecimiento solo animan `opacity`, y la capa deja de recibir el puntero al
+   empezar. El póster lleva un `filter: blur()` y un `transform: scale()` **estáticos** (no se animan). Nada infinito (regla 3).
+8. **Sin destellos** (WCAG 2.3.1): el video es un paso gradual del morado al rojo en ≈ 3 s, sin alternancias de luminancia ni
+   de rojo saturado; el desvanecimiento es una sola transición del rojo a la página. Medido sobre los fotogramas del derivado
+   (ver 05, «Video de la intro»).
+9. **Mientras dura**, el resto de la página es `inert` y Aurora espera a que termine para montarse.
 
 ## Aurora: condiciones de montaje
 
@@ -88,6 +121,9 @@ Se monta con `React.lazy` dentro de `requestIdleCallback` (o `setTimeout` como r
 - no está activo `navigator.connection.saveData` (se lee siempre con `prefersSaveData()` de `src/lib/save-data.ts`, el mismo
   que usan la carga de GSAP y los videos, para que las tres decisiones no diverjan; C-9 del centinela de la Fase 6);
 - `navigator.hardwareConcurrency` es mayor que 4 (o no se conoce).
+
+Además, si la pantalla de carga (intro del volcán) está en pantalla, el montaje espera a que termine (`onIntroGone` de
+`src/lib/intro.ts`): el contexto WebGL no compite con el video.
 
 Si alguna falla, se queda el **degradado CSS estático** con los colores de la paleta, que también es lo que se ve antes de montarla.
 También si el fragmento `Aurora-*.js` no carga (red, bloqueador o un despliegue nuevo que borró el hash que pide un `index-*.js` en

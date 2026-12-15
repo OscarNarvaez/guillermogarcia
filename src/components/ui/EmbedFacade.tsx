@@ -60,7 +60,8 @@ export function EmbedFacade({ videoId, title, thumbnail, tone = 0 }: EmbedFacade
   }
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden bg-ggr-950">
+    // `overflow-clip`: crece en alto con el marcador cuando el texto está ampliado (C-7 de la Fase 7).
+    <div className="relative aspect-video w-full overflow-clip bg-ggr-950">
       {thumbnail ? (
         <img
           src={publicAsset(thumbnail.src)}

@@ -103,8 +103,11 @@ function slideStep(track: HTMLElement): number {
  * - Sobre claro (Sala de prensa): `ggr-900` con icono blanco (10,8:1), hover `ggr-950`; anillo `ggr-900`.
  *   Desactivado (extremos): atenuado; `disabled` nativo, así que tampoco recibe el foco.
  */
+// Flechas de la variante de diapositivas: en px por debajo de `md` (botón de 36 px a 8 px del borde, icono de
+// 20 px). Son iconos, no texto (WCAG 1.4.4 no exige que crezcan); en rem, con el texto al 200 % ocupaban
+// 16–88 px desde el borde y tapaban el rótulo del marcador, que deja 48 px fijos (C-7 del centinela de la Fase 7).
 const CONTROL =
-  'grid size-9 place-items-center rounded-full border border-white/50 bg-ggr-950/70 md:size-11 text-white backdrop-blur-sm transition-ui duration-200 ease-out hover:border-gold hover:bg-ggr-950/90 hover:text-gold'
+  'grid size-[36px] place-items-center rounded-full border border-white/50 bg-ggr-950/70 md:size-11 text-white backdrop-blur-sm transition-ui duration-200 ease-out hover:border-gold hover:bg-ggr-950/90 hover:text-gold'
 const CARD_CONTROL =
   'grid size-11 place-items-center rounded-full bg-ggr-900 text-white shadow-[0_10px_24px_-12px_color-mix(in_oklab,var(--color-black)_45%,transparent)] transition-ui duration-200 ease-out hover:bg-ggr-950 disabled:cursor-not-allowed disabled:bg-ggr-900/35 disabled:shadow-none'
 
@@ -469,18 +472,18 @@ export function Carousel({
           onClick={() => step(-1)}
           aria-label={previousLabel}
           data-requires-js=""
-          className={`${CONTROL} absolute top-1/2 left-2 -translate-y-1/2 md:left-4`}
+          className={`${CONTROL} absolute top-1/2 left-[8px] -translate-y-1/2 md:left-4`}
         >
-          <ChevronIcon direction="left" className="size-5" />
+          <ChevronIcon direction="left" className="size-[20px] md:size-5" />
         </button>
         <button
           type="button"
           onClick={() => step(1)}
           aria-label={nextLabel}
           data-requires-js=""
-          className={`${CONTROL} absolute top-1/2 right-2 -translate-y-1/2 md:right-4`}
+          className={`${CONTROL} absolute top-1/2 right-[8px] -translate-y-1/2 md:right-4`}
         >
-          <ChevronIcon direction="right" className="size-5" />
+          <ChevronIcon direction="right" className="size-[20px] md:size-5" />
         </button>
       </div>
 

@@ -19,7 +19,16 @@
 //   anchos de MONOGRAM_WIDTHS y un monogram-<ancho> que no esté en la lista es un error.
 // - Otras imágenes: ≤ 200 KB y formato permitido (AVIF/WebP; PNG solo favicons; JPEG solo og-image.jpg).
 // - Fuentes: solo woff2, ≤ 2 familias, cada una con su archivo latino (el único que se descarga).
+// - Video de la intro (05, «Video de la intro»; scripts/media-info.mjs): cada derivado de INTRO_VIDEOS existe, pesa
+//   ≤ 1000 KB (horizontal) o ≤ 600 KB (vertical), dura ≤ INTRO_MAX_SECONDS (con el desvanecimiento, < 5 s), tiene
+//   una sola pista de video (sin audio) con su códec y sus medidas, y `moov` antes que `mdat` (faststart). Los
+//   pósters son WebP de ≤ 5 KB y ≤ 192×108 px de área (nunca compiten con el logo como LCP). Cualquier otro
+//   archivo de dist/video/ es un error.
 // 1 KB = 1000 B (más estricto que 1024).
+//
+// D-7 · Capa de la intro (scripts/intro-layer.mjs): una sola, con la clase `intro-layer` (que el CSS oculta salvo
+// con la clase `intro` en <html>: sin JS no se ve), sin contenido (solo pósters decorativos, el video SIN fuente y
+// con preload="none", y el botón «Saltar») y con la regla `.intro-layer{display:none}` en el CSS publicado.
 //
 // D-7 · Contenido visible sin JS y sin embeds (regla 7 de 04-animaciones, regla 5 de 05-rendimiento):
 // dist/index.html no contiene las clases `invisible` ni `opacity-0` (con o sin variantes, p. ej.
@@ -52,8 +61,10 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { introLayerProblems } from './intro-layer.mjs'
 import { jsOnlyContent } from './js-only-controls.mjs'
 import { jsonLdDateModified, jsonLdProblems } from './json-ld.mjs'
+import { mp4Info, webpSize } from './media-info.mjs'
 import { findArtificialEntries } from './vite-entries.mjs'
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -89,6 +100,41 @@ const LOGO_FORMATS = ['avif', 'webp']
 /** Monograma de la navbar (05-rendimiento.md): ≤ 12 KB por variante. Debe cubrir `site.monogram.widths`. */
 const MONOGRAM_WIDTHS = [160, 320]
 const MONOGRAM_LIMIT = 12 * KB
+
+/**
+ * Derivados de la intro del volcán (05-rendimiento.md, «Video de la intro»; scripts/optimize-video.mjs). Deben
+ * coincidir con src/content/intro.ts (lo comprueba intro-media.test.ts).
+ */
+const INTRO_VIDEOS = [
+  {
+    file: 'video/intro-landscape.av1.mp4',
+    codec: 'av01',
+    width: 1280,
+    height: 720,
+    limit: 1000 * KB,
+  },
+  {
+    file: 'video/intro-landscape.h264.mp4',
+    codec: 'avc1',
+    width: 1280,
+    height: 720,
+    limit: 1000 * KB,
+  },
+  { file: 'video/intro-portrait.av1.mp4', codec: 'av01', width: 540, height: 960, limit: 600 * KB },
+  {
+    file: 'video/intro-portrait.h264.mp4',
+    codec: 'avc1',
+    width: 540,
+    height: 960,
+    limit: 600 * KB,
+  },
+]
+const INTRO_POSTERS = ['video/intro-poster-landscape.webp', 'video/intro-poster-portrait.webp']
+const INTRO_POSTER_LIMIT = 5 * KB
+/** Área máxima del póster (px): la mitad que el logo a 320 px de ancho (≈ 39 700 px), así nunca es el LCP (05). */
+const INTRO_POSTER_MAX_AREA = 192 * 108
+/** Duración máxima del video: entra en el tope de 6,2 s desde el primer pintado (INTRO_MAX_VISIBLE_MS; 03 y 04). */
+const INTRO_MAX_SECONDS = 3.4
 
 /** Marcadores de index.html que prerender.mjs sustituye. */
 const MARKERS = ['<!--app-head-->', '<!--app-html-->']
@@ -380,7 +426,8 @@ async function checkOtherImages(files) {
   const images = files.filter(
     (file) =>
       /\.(avif|webp|png|jpe?g|gif|svg|bmp|tiff?)$/i.test(file) &&
-      !/^img\/brand\/(?:logo|monogram)-\d+\./.test(file),
+      !/^img\/brand\/(?:logo|monogram)-\d+\./.test(file) &&
+      !INTRO_POSTERS.includes(file),
   )
   let largest = { file: '—', size: 0 }
   for (const file of images) {
@@ -415,6 +462,93 @@ function checkFonts(files) {
     ok,
   })
   if (withoutLatin.length) errors.push(`Familias sin archivo latino: ${withoutLatin.join(', ')}`)
+}
+
+/** D-5: derivados de la intro (videos y pósters). @param {string[]} files */
+async function checkIntroVideo(files) {
+  for (const { file, codec, width, height, limit } of INTRO_VIDEOS) {
+    const label = `Intro: ${path.basename(file)}`
+    let buffer
+    try {
+      buffer = await readFile(path.join(DIST, file))
+    } catch {
+      rows.push({ label, value: 'falta', limit: `≤ ${kb(limit)}`, ok: false })
+      continue
+    }
+    const info = mp4Info(buffer)
+    const [track] = info.tracks
+    /** @type {string[]} */
+    const issues = []
+    if (info.tracks.length !== 1 || track?.handler !== 'vide')
+      issues.push(`pistas ${info.tracks.map((t) => t.handler).join('+')} (solo video, sin audio)`)
+    if (track && track.codec !== codec) issues.push(`códec ${track.codec} (debe ser ${codec})`)
+    if (track && (track.width !== width || track.height !== height))
+      issues.push(`${track.width}×${track.height} (debe ser ${width}×${height})`)
+    if (info.duration > INTRO_MAX_SECONDS)
+      issues.push(`dura ${info.duration.toFixed(2)} s (máximo ${INTRO_MAX_SECONDS} s)`)
+    if (!info.faststart) issues.push('sin faststart (moov después de mdat)')
+    for (const issue of issues) errors.push(`${file}: ${issue}`)
+    rows.push({
+      label: `${label} (${info.duration.toFixed(2)} s)`,
+      value: kb(buffer.length),
+      limit: `≤ ${kb(limit)}`,
+      ok: buffer.length <= limit && issues.length === 0,
+    })
+  }
+  for (const file of INTRO_POSTERS) {
+    const label = `Intro: ${path.basename(file)}`
+    let buffer
+    try {
+      buffer = await readFile(path.join(DIST, file))
+    } catch {
+      rows.push({ label, value: 'falta', limit: `≤ ${kb(INTRO_POSTER_LIMIT)}`, ok: false })
+      continue
+    }
+    const size = webpSize(buffer)
+    const area = size ? size.width * size.height : Infinity
+    if (!size) errors.push(`${file}: no es un WebP válido`)
+    else if (area > INTRO_POSTER_MAX_AREA)
+      errors.push(
+        `${file}: ${size.width}×${size.height} px (área máxima ${INTRO_POSTER_MAX_AREA} px, 05)`,
+      )
+    rows.push({
+      label: `${label} (${size ? `${size.width}×${size.height}` : '?'})`,
+      value: kb(buffer.length),
+      limit: `≤ ${kb(INTRO_POSTER_LIMIT)}`,
+      ok: buffer.length <= INTRO_POSTER_LIMIT && area <= INTRO_POSTER_MAX_AREA,
+    })
+  }
+  const known = new Set([...INTRO_VIDEOS.map(({ file }) => file), ...INTRO_POSTERS])
+  for (const file of files) {
+    if (file.startsWith('video/') && !known.has(file))
+      errors.push(`${file} no tiene presupuesto en 05-rendimiento.md (ni en check-size.mjs)`)
+  }
+}
+
+/**
+ * D-7: capa de la intro sin contenido y oculta sin la clase `intro` (ver la cabecera).
+ * @param {string} html Contenido de dist/index.html. @param {string[]} files
+ * @returns {Promise<Check[]>}
+ */
+async function checkIntroLayer(html, files) {
+  const problems = introLayerProblems(markupOnly(html))
+  let hiddenRule = false
+  for (const file of files.filter((name) => name.endsWith('.css'))) {
+    const css = (await readFile(path.join(DIST, file), 'utf8')).replace(/\s+/g, '')
+    if (css.includes('.intro-layer{display:none}')) hiddenRule = true
+  }
+  return [
+    {
+      label: 'Capa de la intro',
+      ok: problems.length === 0,
+      detail: problems.length === 0 ? 'sin contenido ni fuente' : problems.join('; '),
+    },
+    {
+      label: 'Intro oculta sin `intro`',
+      ok: hiddenRule,
+      detail: hiddenRule ? '.intro-layer{display:none}' : 'falta la regla en el CSS',
+    },
+  ]
 }
 
 /**
@@ -619,7 +753,8 @@ await checkLogo(files)
 await checkMonogram(files)
 await checkOtherImages(files)
 checkFonts(files)
-const visibility = checkInitialVisibility(html)
+await checkIntroVideo(files)
+const visibility = [...checkInitialVisibility(html), ...(await checkIntroLayer(html, files))]
 /** @type {string | null} */
 let sitemapXml = null
 try {

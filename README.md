@@ -10,6 +10,13 @@ configuración cuando lleguen (ver [Personalización rápida](#personalización-
 
 ## Características principales
 
+- **Pantalla de carga (intro del volcán)**: al entrar por primera vez en la sesión, el video de un volcán a pantalla completa
+  hace erupción, la lava cubre la pantalla y se desvanece en ≈ 1 s hacia la página, con el logo quieto en su sitio desde el
+  primer instante. Mientras llega el video se ve su primer fotograma desenfocado. El video se ve si el equipo y la red lo
+  cargan en 2,5 s desde que se pinta la página (escritorio y móviles de gama media con 4G, medido); si no, la intro se retira
+  sola hacia la página, y con red muy lenta ni siquiera aparece. Se puede saltar en todo momento («Saltar», `Esc`, cualquier
+  tecla, clic, rueda) y no aparece con `prefers-reduced-motion`, ahorro de datos ni sin JavaScript (ver [cómo cambiarla o
+  desactivarla](#pantalla-de-carga-intro-del-volcán)).
 - **Navbar fija** con el monograma «GGR», enlaces a las secciones, CTA «Escríbenos» (WhatsApp) y menú móvil accesible
   (overlay con foco atrapado, `Esc` y bloqueo del scroll). Chispas doradas (ClickSpark) al hacer clic.
 - **Hero** claro con el logo como `<h1>` (el elemento LCP, nunca oculto), fondo Aurora en WebGL (solo si el equipo lo permite;
@@ -24,7 +31,7 @@ configuración cuando lleguen (ver [Personalización rápida](#personalización-
   página `404.html` propia.
 - **Accesibilidad**: HTML semántico, «Saltar al contenido», foco visible con la paleta, `prefers-reduced-motion` respetado
   en todo y texto ampliable al 200 % sin desplazamiento horizontal.
-- **Rendimiento**: JS inicial ≈ 93 KB gzip; GSAP (animaciones) y Aurora se descargan en diferido y solo cuando hacen falta;
+- **Rendimiento**: JS inicial ≈ 95 KB gzip; GSAP (animaciones) y Aurora se descargan en diferido y solo cuando hacen falta;
   presupuestos de peso y metas de Lighthouse comprobados en cada `pnpm check` y en el CI.
 
 ## Stack
@@ -54,6 +61,7 @@ pnpm preview      # sirve dist/
 pnpm check        # lint + typecheck + test + build + size: obligatorio antes de cada commit
 pnpm lhci         # Lighthouse CI sobre dist/ con las metas de la wiki
 pnpm images       # regenera los derivados del logo, los favicons y la imagen OG
+pnpm video        # regenera los videos y pósters de la intro (descarga ffmpeg con pnpm dlx la primera vez)
 pnpm format       # Prettier
 ```
 
@@ -75,9 +83,11 @@ src/
     reactbits/         # componentes de React Bits (solo con adaptaciones registradas)
   hooks/ lib/          # utilidades (paleta, SEO, JSON-LD, URL del sitio…)
   __tests__/           # pruebas
-scripts/               # optimize-images, prerender, postbuild, check-size…
+scripts/               # optimize-images, optimize-video, prerender, postbuild, check-size…
 assets-src/brand/      # original del logo (no se edita ni se publica)
+assets-src/video/      # original del video de la intro (no se edita ni se publica)
 public/img/            # imágenes publicadas
+public/video/          # videos y pósters de la intro (generados con pnpm video)
 docs/wiki/             # la wiki: Fuente de la verdad
 docs/reportes/         # reportes del centinela y del verificador
 .claude/agents/        # agentes programador, centinela y verificador
@@ -106,7 +116,31 @@ contenido real»](docs/wiki/02-arquitectura.md#cómo-cargar-contenido-real).
   archivo de contenido.
 - **Logo, favicons e imagen para redes**: solo con `pnpm images` (`scripts/optimize-images.mjs`), que los genera en
   `public/img/brand/` a partir del original de `assets-src/brand/` (que no se edita) y falla si alguno pasa de su presupuesto.
-- **Colores**: solo los de la paleta (`src/index.css` y `src/lib/palette.ts`). No se añaden otros.
+- **Colores**: solo los de la paleta (`src/index.css` y `src/lib/palette.ts`). No se añaden otros. Los colores de las fotos y
+  los videos son contenido, no cuentan.
+- **Año del pie de página** (`site.copyrightYear`, hoy `2026`): es un número fijo a propósito (calcularlo con `new Date()` al
+  renderizar haría que el HTML prerenderizado y el del navegador no coincidieran). Cámbialo a mano cuando corresponda, por
+  ejemplo a `2027` para la campaña.
+
+### Pantalla de carga (intro del volcán)
+
+- **Cambiar el video:** sustituye `assets-src/video/videoOriginal.mp4` por el nuevo original (con el mismo nombre) y ejecuta
+  `pnpm video`. El script genera en `public/video/` las versiones horizontal (1280×720) y vertical (540×960, recorte centrado)
+  en AV1 y H.264, sin audio, y los pósters del primer fotograma, y falla si alguna pasa de su presupuesto. Si el video nuevo dura
+  distinto, ajusta `INTRO_SECONDS` en `scripts/optimize-video.mjs` y `INTRO_VIDEO_SECONDS` en `src/lib/intro.ts` (el video
+  y su desvanecimiento deben quedar por debajo de 5 s; el tope del script en línea, 6,2 s, es plazo + video + holgura y hay
+  que recalcularlo). ffmpeg no es una dependencia del proyecto: `pnpm video` lo obtiene con `pnpm dlx`
+  (o usa el de la variable `FFMPEG_PATH`).
+- **Cambiar los tiempos o el botón:** plazos en `src/lib/intro.ts` y en el script en línea de `index.html` (deben coincidir; lo
+  comprueban las pruebas, y al cambiar el script hay que actualizar su hash en
+  [02-arquitectura](docs/wiki/02-arquitectura.md#contenido-visible-sin-js)); texto del botón en `src/content/ui.ts`
+  (`skipIntro`).
+- **Volver a verla:** se muestra una vez por sesión del navegador. Ábrela en una pestaña nueva, o borra la clave `ggr-intro` del
+  `sessionStorage`.
+- **Desactivarla:** en `index.html`, quita del script en línea el bloque «Intro del volcán» (desde el comentario hasta `})()`).
+  Sin la clase `intro` en `<html>`, la capa no se muestra y el video nunca se descarga; para quitarla del todo, borra además
+  `<VolcanoIntro />` de `src/App.tsx` y los archivos de `public/video/intro-*`. Cualquiera de los dos cambios pasa por el
+  verificador y por la wiki (03, 04, 05 y 06).
 
 Después de cargar contenido real: `pnpm check`, `pnpm lhci` y una revisión a mano (teclado, móvil, sin JS); ver
 [06-invariantes](docs/wiki/06-invariantes.md).
@@ -144,6 +178,11 @@ en *Settings → Pages*, comprueba el dominio y activa *Enforce HTTPS*.
   El build conserva sus avisos en cada archivo que contiene su código (lo comprueba `pnpm size`).
 - **Montserrat** y **Manrope** (`@fontsource-variable`): SIL Open Font License 1.1 (OFL).
 - **Componentes de React Bits** (`src/components/reactbits/`): copiados de su registro, con las adaptaciones anotadas en
-  [04-animaciones](docs/wiki/04-animaciones.md).
+  [04-animaciones](docs/wiki/04-animaciones.md). Licencia **MIT + Commons Clause** (`LICENSE.md` de
+  <https://github.com/DavidHDev/react-bits>, © David Haz): se pueden usar, también con fines comerciales, como parte de un sitio
+  o una aplicación, pero no vender, sublicenciar ni redistribuir los componentes por sí solos. Este sitio los usa dentro de la
+  página, que es lo permitido.
+- **ffmpeg** (solo para `pnpm video`, no se publica ni es una dependencia): lo descarga `pnpm dlx` con el paquete
+  `ffmpeg-static` (GPL). Los videos que genera son contenido de la campaña.
 
 La licencia del propio repositorio todavía no está definida.
