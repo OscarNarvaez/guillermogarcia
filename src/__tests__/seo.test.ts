@@ -1,4 +1,7 @@
 // URL del sitio y SEO generado desde site.ts (docs/wiki/02-arquitectura.md#url-del-sitio, I-14, I-17).
+// Las pruebas no dependen del valor real de `site.domain`: los dos casos de 02 («URL del sitio») se prueban
+// con configuraciones de prueba (sin dominio → `fallbackUrl`; con dominio → `https://<dominio>/`), y las del
+// sitio real comprueban que todo sale de `siteUrl()`, tenga o no dominio.
 import { describe, expect, it, vi } from 'vitest'
 import indexHtml from '../../index.html?raw'
 import { site, type SiteConfig } from '@/config/site'
@@ -18,18 +21,40 @@ import {
 import { absoluteUrl, siteUrl } from '@/lib/site-url'
 
 const FALLBACK = 'https://oscarnarvaez.github.io/guillermogarcia/'
+const DOMAIN = 'ejemplo.co'
+const DOMAIN_URL = `https://${DOMAIN}/`
 const withDomain = (domain: string | null): SiteConfig => ({ ...site, domain })
+/** URL del sitio real, sea cual sea `site.domain`. */
+const SITE_URL = siteUrl()
+
+/**
+ * Los dos casos de 02 con configuraciones de prueba, y el sitio real con los valores por defecto
+ * (`undefined`: la configuración que usan el prerender y el postbuild). Cada uno con la URL esperada.
+ */
+const CASES: readonly (readonly [string, SiteConfig | undefined, string])[] = [
+  ['sin dominio → fallbackUrl', withDomain(null), FALLBACK],
+  [`con dominio → ${DOMAIN_URL}`, withDomain(DOMAIN), DOMAIN_URL],
+  ['sitio real (site.ts) → siteUrl()', undefined, SITE_URL],
+]
+
+/** URL que no pueden aparecer cuando la esperada es `base`. */
+const othersThan = (base: string) => [FALLBACK, DOMAIN_URL].filter((url) => url !== base)
 
 describe('siteUrl()', () => {
   it('sin dominio usa la URL de respaldo de GitHub Pages', () => {
-    expect(site.domain).toBeNull()
     expect(site.fallbackUrl).toBe(FALLBACK)
-    expect(siteUrl()).toBe(FALLBACK)
+    expect(siteUrl(withDomain(null))).toBe(FALLBACK)
   })
 
   it('con dominio usa https://<dominio>/ (normalizado)', () => {
-    expect(siteUrl(withDomain('ejemplo.co'))).toBe('https://ejemplo.co/')
-    expect(siteUrl(withDomain(' HTTPS://Ejemplo.co/ '))).toBe('https://ejemplo.co/')
+    expect(siteUrl(withDomain(DOMAIN))).toBe(DOMAIN_URL)
+    expect(siteUrl(withDomain(' HTTPS://Ejemplo.co/ '))).toBe(DOMAIN_URL)
+  })
+
+  it('el sitio real: https://<site.domain>/ si hay dominio; si no, la URL de respaldo', () => {
+    // `site.domain` va sin protocolo, sin barra final y en minúsculas (02, «URL del sitio»).
+    expect(SITE_URL).toBe(site.domain === null ? FALLBACK : `https://${site.domain}/`)
+    expect(siteUrl(site)).toBe(SITE_URL)
   })
 
   it('rechaza un dominio inválido', () => {
@@ -37,50 +62,32 @@ describe('siteUrl()', () => {
     expect(() => siteUrl(withDomain('ejemplo.co/ruta'))).toThrow()
   })
 
-  it('absoluteUrl() cuelga las rutas de siteUrl()', () => {
-    expect(absoluteUrl('img/brand/og-image.jpg')).toBe(`${FALLBACK}img/brand/og-image.jpg`)
-    expect(absoluteUrl('/sitemap.xml', withDomain('ejemplo.co'))).toBe(
-      'https://ejemplo.co/sitemap.xml',
-    )
+  it.each(CASES)('absoluteUrl() cuelga las rutas de siteUrl(): %s', (_label, config, base) => {
+    expect(absoluteUrl('img/brand/og-image.jpg', config)).toBe(`${base}img/brand/og-image.jpg`)
+    expect(absoluteUrl('/sitemap.xml', config)).toBe(`${base}sitemap.xml`)
   })
 })
 
-describe('buildHeadTags()', () => {
-  const head = buildHeadTags()
+describe.each(CASES)('buildHeadTags() · URL absolutas · %s', (_label, config, base) => {
+  const head = buildHeadTags(config)
 
-  it('incluye título, descripción, canonical, Open Graph (es_CO) y X', () => {
-    expect(head).toContain(`<title>${escapeHtml(site.seo.title)}</title>`)
+  it('canonical, og:url, og:image, twitter:image, hreflang y sitemap usan la URL del caso', () => {
+    expect(head).toContain(`<link rel="canonical" href="${base}" />`)
+    expect(head).toContain(`<meta property="og:url" content="${base}" />`)
+    expect(head).toContain(`<meta property="og:image" content="${base}img/brand/og-image.jpg" />`)
+    expect(head).toContain(`<meta name="twitter:image" content="${base}img/brand/og-image.jpg" />`)
+    expect(head).toContain(`<link rel="alternate" hreflang="es-CO" href="${base}" />`)
+    expect(head).toContain(`<link rel="alternate" hreflang="x-default" href="${base}" />`)
     expect(head).toContain(
-      `<meta name="description" content="${escapeHtml(site.seo.description)}" />`,
+      `<link rel="sitemap" type="application/xml" title="Sitemap" href="${base}sitemap.xml" />`,
     )
-    expect(head).toContain(`<link rel="canonical" href="${FALLBACK}" />`)
-    expect(head).toContain(`<meta property="og:url" content="${FALLBACK}" />`)
-    expect(head).toContain('<meta property="og:locale" content="es_CO" />')
-    expect(head).toContain(
-      `<meta property="og:image" content="${FALLBACK}img/brand/og-image.jpg" />`,
-    )
-    expect(head).toContain('<meta property="og:image:width" content="1200" />')
-    expect(head).toContain('<meta property="og:image:height" content="630" />')
-    expect(head).toContain('<meta name="twitter:card" content="summary_large_image" />')
-  })
-
-  it('robots, región, hreflang y sitemap como en Gustavo (index.html:12, 33-38)', () => {
-    expect(ROBOTS_DIRECTIVES).toBe(
-      'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1',
-    )
-    expect(head).toContain(`<meta name="robots" content="${ROBOTS_DIRECTIVES}" />`)
-    expect(head).toContain('<meta name="geo.region" content="CO-NAR" />')
-    expect(head).toContain('<meta name="geo.placename" content="Nariño, Colombia" />')
-    expect(head).toContain(`<link rel="alternate" hreflang="es-CO" href="${FALLBACK}" />`)
-    expect(head).toContain(`<link rel="alternate" hreflang="x-default" href="${FALLBACK}" />`)
-    expect(head).toContain(
-      `<link rel="sitemap" type="application/xml" title="Sitemap" href="${FALLBACK}sitemap.xml" />`,
-    )
+    for (const other of othersThan(base)) expect(head).not.toContain(other)
   })
 
   it('canonical, og:url y el JSON-LD apuntan a la misma URL (siteUrl())', () => {
     const doc = new DOMParser().parseFromString(`<head>${head}</head>`, 'text/html')
     const canonical = doc.querySelector('link[rel="canonical"]')?.getAttribute('href')
+    expect(canonical).toBe(base)
     expect(doc.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe(canonical)
     const scripts = doc.querySelectorAll('script[type="application/ld+json"]')
     expect(scripts).toHaveLength(1)
@@ -88,6 +95,30 @@ describe('buildHeadTags()', () => {
     expect(data['@graph'].filter((node) => node.url).map((node) => node.url)).toEqual(
       Array(4).fill(canonical),
     )
+  })
+})
+
+describe('buildHeadTags()', () => {
+  const head = buildHeadTags()
+
+  it('incluye título, descripción, Open Graph (es_CO) y X', () => {
+    expect(head).toContain(`<title>${escapeHtml(site.seo.title)}</title>`)
+    expect(head).toContain(
+      `<meta name="description" content="${escapeHtml(site.seo.description)}" />`,
+    )
+    expect(head).toContain('<meta property="og:locale" content="es_CO" />')
+    expect(head).toContain('<meta property="og:image:width" content="1200" />')
+    expect(head).toContain('<meta property="og:image:height" content="630" />')
+    expect(head).toContain('<meta name="twitter:card" content="summary_large_image" />')
+  })
+
+  it('robots y región como en Gustavo (index.html:12, 33-38)', () => {
+    expect(ROBOTS_DIRECTIVES).toBe(
+      'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1',
+    )
+    expect(head).toContain(`<meta name="robots" content="${ROBOTS_DIRECTIVES}" />`)
+    expect(head).toContain('<meta name="geo.region" content="CO-NAR" />')
+    expect(head).toContain('<meta name="geo.placename" content="Nariño, Colombia" />')
   })
 
   it('twitter:site solo si hay perfil de X (null → no se publica, I-14)', () => {
@@ -106,13 +137,6 @@ describe('buildHeadTags()', () => {
     expect(xHandle(null)).toBeNull()
   })
 
-  it('con dominio, todas las URL absolutas usan el dominio', () => {
-    const custom = buildHeadTags(withDomain('ejemplo.co'))
-    expect(custom).toContain('<link rel="canonical" href="https://ejemplo.co/" />')
-    expect(custom).toContain('content="https://ejemplo.co/img/brand/og-image.jpg"')
-    expect(custom).not.toContain(FALLBACK)
-  })
-
   it('no publica valores null (I-14)', () => {
     expect(head).not.toMatch(/\bnull\b|\bundefined\b/)
   })
@@ -125,14 +149,24 @@ describe('buildHeadTags()', () => {
   })
 })
 
-describe('robots.txt, sitemap.xml y CNAME', () => {
+describe.each(CASES)('robots.txt y sitemap.xml · %s', (_label, config, base) => {
   it('robots.txt siempre incluye Sitemap: con siteUrl()', () => {
-    expect(buildRobotsTxt()).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${FALLBACK}sitemap.xml\n`)
+    expect(buildRobotsTxt(config)).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${base}sitemap.xml\n`)
   })
 
-  it('sitemap.xml siempre usa siteUrl()', () => {
+  it('sitemap.xml siempre usa siteUrl(), también en las imágenes', () => {
+    const xml = buildSitemapXml('2026-12-13', config)
+    expect(xml).toContain(`<loc>${base}</loc>`)
+    expect(xml).toContain(`<image:loc>${base}img/brand/logo-1440.webp</image:loc>`)
+    // Con el contenido actual (marcadores null), solo el logo.
+    expect(pageImageUrls(config)).toEqual([`${base}img/brand/logo-1440.webp`])
+    for (const other of othersThan(base)) expect(xml).not.toContain(other)
+  })
+})
+
+describe('robots.txt, sitemap.xml y CNAME', () => {
+  it('sitemap.xml: lastmod AAAA-MM-DD', () => {
     const xml = buildSitemapXml('2026-12-13')
-    expect(xml).toContain(`<loc>${FALLBACK}</loc>`)
     expect(xml).toContain('<lastmod>2026-12-13</lastmod>')
     expect(() => buildSitemapXml('13/12/2026')).toThrow()
   })
@@ -140,20 +174,14 @@ describe('robots.txt, sitemap.xml y CNAME', () => {
   it('sitemap.xml lista las imágenes de la página con URL absolutas (como Gustavo)', () => {
     const xml = buildSitemapXml('2026-12-13')
     expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"')
-    expect(xml).toContain(`<image:loc>${FALLBACK}img/brand/logo-1440.webp</image:loc>`)
-    // Con el contenido actual (marcadores null), solo el logo.
-    expect(pageImageUrls()).toEqual([`${FALLBACK}img/brand/logo-1440.webp`])
     const photo = { src: 'img/quien-soy/foto.webp', width: 1600, height: 900, alt: 'Foto' }
     expect(
-      pageImageUrls(withDomain('ejemplo.co'), {
+      pageImageUrls(withDomain(DOMAIN), {
         slides: [{ id: 'a', title: 'A', image: photo }],
         ballot: null,
         press: [photo, null],
       }),
-    ).toEqual([
-      'https://ejemplo.co/img/brand/logo-1440.webp',
-      'https://ejemplo.co/img/quien-soy/foto.webp',
-    ])
+    ).toEqual([`${DOMAIN_URL}img/brand/logo-1440.webp`, `${DOMAIN_URL}img/quien-soy/foto.webp`])
     expect(
       new DOMParser().parseFromString(xml, 'application/xml').querySelector('parsererror'),
     ).toBeNull()
@@ -167,32 +195,44 @@ describe('robots.txt, sitemap.xml y CNAME', () => {
       press: [image('img/prensa/nota-1.webp'), null, image('img/prensa/nota-2.webp')],
     })
     expect(urls).toEqual([
-      `${FALLBACK}img/brand/logo-1440.webp`,
-      `${FALLBACK}img/como-votar/tarjeton.webp`,
-      `${FALLBACK}img/prensa/nota-1.webp`,
-      `${FALLBACK}img/prensa/nota-2.webp`,
+      `${SITE_URL}img/brand/logo-1440.webp`,
+      `${SITE_URL}img/como-votar/tarjeton.webp`,
+      `${SITE_URL}img/prensa/nota-1.webp`,
+      `${SITE_URL}img/prensa/nota-2.webp`,
     ])
     const xml = buildSitemapXml('2026-12-13', site, urls)
     for (const url of urls) expect(xml).toContain(`<image:loc>${url}</image:loc>`)
   })
 
-  it('CNAME solo existe si hay dominio', () => {
-    expect(buildCname()).toBeNull()
-    expect(buildCname(withDomain('Ejemplo.co'))).toBe('ejemplo.co\n')
+  it('CNAME solo existe si hay dominio, con el dominio normalizado', () => {
+    expect(buildCname(withDomain(null))).toBeNull()
+    expect(buildCname(withDomain(DOMAIN))).toBe(`${DOMAIN}\n`)
+    expect(buildCname(withDomain(' HTTPS://Ejemplo.co/ '))).toBe(`${DOMAIN}\n`)
+  })
+
+  it('CNAME del sitio real: el host de siteUrl() si hay dominio; si no, ninguno', () => {
+    const cname = buildCname()
+    if (site.domain === null) {
+      expect(cname).toBeNull()
+      expect(SITE_URL).toBe(FALLBACK)
+    } else {
+      expect(cname).toBe(`${site.domain}\n`)
+      expect(`https://${cname?.trim() ?? ''}/`).toBe(SITE_URL)
+    }
   })
 })
 
 describe('404.html (C-11 del centinela de la Fase 6)', () => {
-  it('autónoma: sin scripts, hojas de estilo, imágenes ni rutas relativas; solo enlaza a siteUrl()', () => {
-    for (const config of [site, withDomain('ejemplo.co')]) {
+  it.each(CASES)(
+    'autónoma: sin scripts, hojas de estilo, imágenes ni rutas relativas; solo enlaza a siteUrl() · %s',
+    (_label, config, base) => {
       const html = build404Html(config)
       expect(html).not.toMatch(/<(?:script|link|img|picture|iframe|video)\b/i)
       const urls = [...html.matchAll(/\s(?:href|src|srcset)="([^"]*)"/g)].map((match) => match[1])
-      expect(urls).toEqual([siteUrl(config)])
-    }
-    expect(build404Html()).toContain(`<a href="${FALLBACK}">${ui.notFoundBack}</a>`)
-    expect(build404Html(withDomain('ejemplo.co'))).toContain('<a href="https://ejemplo.co/">')
-  })
+      expect(urls).toEqual([base])
+      expect(html).toContain(`<a href="${base}">${ui.notFoundBack}</a>`)
+    },
+  )
 
   it('lang="es", noindex, un solo <h1> con el texto de ui.ts y colores solo de la paleta', () => {
     const html = build404Html()

@@ -52,11 +52,18 @@ visibles de la interfaz ("Pendiente", "Ver video", "Pausar") en `src/content/ui.
 
 `siteUrl()` (en `src/lib/`) devuelve `https://<domain>/` si `site.domain` tiene valor y, mientras sea `null`,
 `site.fallbackUrl` = `https://oscarnarvaez.github.io/guillermogarcia/`. Todas las URL absolutas (canonical, `og:url`, `og:image`,
-JSON-LD, `robots.txt`, `sitemap.xml`) usan `siteUrl()`. La URL de respaldo es un valor definido, no un marcador, así que no infringe I-14.
+`hreflang`, JSON-LD, `robots.txt`, `sitemap.xml` y el enlace de `404.html`) usan `siteUrl()`. La URL de respaldo es un valor
+definido, no un marcador, así que no infringe I-14.
+
+**Dominio actual (2026-12-15):** `site.domain = 'guillermogarciarealpe.com'`, así que la URL del sitio es
+`https://guillermogarciarealpe.com/` y el build escribe `dist/CNAME` con `guillermogarciarealpe.com`. `fallbackUrl` se conserva
+(vuelve a usarse si `domain` se pone a `null`). Para que el dominio funcione de verdad hacen falta los pasos de «Despliegue».
+Las pruebas (`seo.test.ts`, `structured-data.test.ts`) no dependen del valor real de `domain`: prueban los dos casos con
+configuraciones de prueba y comprueban que el sitio real lo saca todo de `siteUrl()`.
 
 ### Marcadores (valores pendientes)
 
-Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, redes, dominio).
+Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, redes, foto del candidato).
 
 - **Producción** (`pnpm build`): todo lo que dependa de un valor `null` **no se renderiza**.
 - **Desarrollo** (`pnpm dev`): se muestra desactivado (sin `href`, con `aria-disabled` y el texto o título "Pendiente"),
@@ -68,7 +75,8 @@ Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, redes
 2. Textos → `src/content/<sección>.ts`.
 3. Imágenes → `public/img/<sección>/` en **WebP o AVIF**, con ancho y alto reales declarados en el contenido.
 4. Videos → `public/video/` en MP4 (H.264), con póster en WebP y subtítulos WebVTT en español (obligatorios, WCAG 1.2.2).
-5. Dominio → `site.ts` (`domain`). El build genera `CNAME`, `robots.txt` y `sitemap.xml` automáticamente.
+5. Dominio → `site.ts` (`domain`). El build genera `CNAME`, `robots.txt` y `sitemap.xml` automáticamente; el DNS y
+   *Settings → Pages* se configuran a mano (ver «Despliegue»).
 6. Foto del candidato para el JSON-LD (`Person.image`) → `site.ts` (`portrait`). Mientras sea `null`, el JSON-LD no lleva foto (nunca el logo).
 7. **Video de la pantalla de carga (intro del volcán)**: ver «Video de la intro» (abajo) y el README.
 8. **Video de fondo del hero** (Gustavo tenía uno): la v1 **no** lo tiene ni lo prepara (no hay campo en `content/hero.ts`, para no
@@ -126,8 +134,9 @@ Consecuencia: **todo componente debe poder renderizarse en el servidor.** No se 
 El primer render del cliente debe producir **el mismo HTML** que el del servidor, para que no haya errores de hidratación.
 
 `base: './'` en Vite: el sitio funciona en `https://oscarnarvaez.github.io/guillermogarcia/` y en el dominio propio
-sin cambios. Las URL absolutas (canonical, OG, sitemap) salen de `siteUrl()`. Mientras no haya dominio, el `robots.txt` publicado
-en `/guillermogarcia/` lo ignoran los rastreadores, porque solo cuenta el de la raíz del host. Es inofensivo, y pasa a ser efectivo con el dominio propio.
+sin cambios. Las URL absolutas (canonical, OG, sitemap) salen de `siteUrl()`. Sin dominio, el `robots.txt` publicado
+en `/guillermogarcia/` lo ignoran los rastreadores, porque solo cuenta el de la raíz del host. Con el dominio propio (ya configurado
+en `site.ts`) el sitio se sirve en la raíz del host y `robots.txt` pasa a ser efectivo.
 
 ### Contenido visible sin JS
 
@@ -233,6 +242,44 @@ debe conservar el suyo (`gsap.com/standard-license`). La licencia de GSAP es **p
 - `.github/workflows/deploy.yml`: en cada push a `main` (o de forma manual) ejecuta build y luego `actions/deploy-pages`.
   Requiere *Settings → Pages → Source: GitHub Actions*.
 - `.github/workflows/ci.yml`: el centinela automático. Ver [07-flujo-agentes.md](07-flujo-agentes.md).
+- Ni el CI ni `pnpm lhci` dependen de la URL del sitio: `lighthouserc.json` audita `dist/` servido en local
+  (`staticDistDir`, `http://localhost/index.html`) y `deploy.yml` toma la URL publicada de `actions/deploy-pages`.
+
+### Dominio propio (`guillermogarciarealpe.com`)
+
+Con la publicación por **GitHub Actions**, GitHub **ignora** el archivo `CNAME` del artefacto: el dominio se configura en
+*Settings → Pages*. El build lo sigue generando (`dist/CNAME`) porque es inofensivo y sirve si algún día se publica desde una rama.
+Pasos, en este orden (cifras y textos contrastados con la documentación oficial de GitHub Pages el 2026-12-15:
+«Managing a custom domain», «Verifying your custom domain», «Securing your site with HTTPS» y «Troubleshooting custom domains»):
+
+1. **Verificar el dominio en la cuenta de GitHub** (evita que otra cuenta lo secuestre): foto de perfil → *Settings* → *Pages*
+   (sección «Code, planning, and automation») → *Add a domain* → `guillermogarciarealpe.com`. GitHub da un registro **TXT** con
+   nombre `_github-pages-challenge-<usuario>` (para la cuenta dueña del repo, `_github-pages-challenge-oscarnarvaez`; GitHub muestra
+   el valor exacto) que se crea en el registrador; luego *Verify*. El TXT **se deja** puesto: si se borra, el dominio deja de estar
+   verificado. La verificación cubre también los subdominios inmediatos (`www`).
+2. **DNS en el registrador** (zona de `guillermogarciarealpe.com`):
+   - **Quitar** los registros que el registrador pone por defecto (página de aparcamiento, redirección o reenvío web, `A`/`AAAA`
+     propios en `@` o en `www`) y no usar registros comodín (`*.guillermogarciarealpe.com`: riesgo de secuestro aunque el dominio
+     esté verificado).
+   - Apex (`@`): cuatro **A** → `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`, y cuatro **AAAA** →
+     `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153`.
+   - `www`: **CNAME** → `oscarnarvaez.github.io` (sin el nombre del repositorio). Con el apex como dominio del sitio, GitHub
+     redirige `www` al apex.
+   - Si hay registros **CAA**, al menos uno debe autorizar `letsencrypt.org` (si no, no se emite el certificado).
+   - Los cambios de DNS pueden tardar hasta 24 h en propagarse.
+3. **Repositorio → *Settings → Pages* → *Custom domain***: `guillermogarciarealpe.com` → *Save*. GitHub comprueba el DNS
+   (en la interfaz aparece *DNS check successful*).
+4. **HTTPS:** cuando el certificado esté listo (puede tardar; GitHub indica hasta 24 h para que la opción esté disponible),
+   marcar ***Enforce HTTPS*** en la misma página. Si el certificado no se emite al cabo de un rato, revisar que no queden
+   registros extra en el DNS y, si hace falta, *Remove* el dominio y volver a guardarlo.
+5. **Comprobar:** `https://guillermogarciarealpe.com/` sirve el sitio con candado, `https://www.guillermogarciarealpe.com/`
+   redirige al dominio (documentado) y `https://guillermogarciarealpe.com/robots.txt`, `/sitemap.xml` y una ruta inexistente
+   (que debe dar la `404.html`) responden. `https://oscarnarvaez.github.io/guillermogarcia/` también suele redirigir al dominio,
+   pero la documentación de GitHub no lo garantiza. Si no lo hace, no es un fallo: la canónica ya apunta al dominio.
+
+Mientras no se hagan estos pasos, el sitio sigue en `https://oscarnarvaez.github.io/guillermogarcia/`, pero con canonical,
+Open Graph, sitemap y JSON-LD apuntando al dominio: por eso conviene configurarlo **antes** (o justo después) de publicar
+este build en `main`.
 
 ## Scripts de `package.json`
 

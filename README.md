@@ -5,8 +5,9 @@ Sitio de campaña de una sola página para la candidatura de **Guillermo García
 con la estética propia de la campaña. Se prerenderiza en el build, así que todo el contenido se ve también sin JavaScript, y se
 publica en GitHub Pages.
 
-La v1 usa **Lorem ipsum** y marcadores: los datos reales (dominio, WhatsApp, redes, textos, fotos y videos) se cargan en la
-configuración cuando lleguen (ver [Personalización rápida](#personalización-rápida)).
+La v1 usa **Lorem ipsum** y marcadores: los datos reales (WhatsApp, redes, textos, fotos y videos) se cargan en la
+configuración cuando lleguen (ver [Personalización rápida](#personalización-rápida)). El dominio ya está definido:
+**guillermogarciarealpe.com** (falta configurarlo en el DNS y en GitHub: ver [Despliegue](#despliegue)).
 
 ## Características principales
 
@@ -104,7 +105,7 @@ contenido real»](docs/wiki/02-arquitectura.md#cómo-cargar-contenido-real).
     `"573001234567"`; se admiten espacios y `+`). Un celular colombiano sin el `57` hace fallar el build a propósito, porque
     wa.me lo enviaría a otro país. `whatsapp.message`: el mensaje con que se abre la conversación.
   - `social.*`: la URL completa de cada perfil (Facebook, Instagram, X, TikTok, YouTube, Linktree).
-  - `domain`: el dominio propio, sin protocolo ni barra (`"ejemplo.co"`). Ver [Despliegue](#despliegue).
+  - `domain`: el dominio propio, sin protocolo ni barra (hoy `"guillermogarciarealpe.com"`). Ver [Despliegue](#despliegue).
   - `portrait`: la foto del candidato para los datos estructurados (JSON-LD).
 - **Textos** (`src/content/<sección>.ts`): uno por sección. Las etiquetas de la interfaz («Pausar», «Leer la nota»…), en
   `src/content/ui.ts`.
@@ -157,9 +158,23 @@ Se publica en **GitHub Pages** con GitHub Actions:
 El build usa rutas relativas (`base: './'`): el mismo `dist/` funciona en la URL de GitHub Pages del repositorio
 (`site.fallbackUrl`, bajo el subdirectorio del repo) y en un dominio propio.
 
-**Dominio propio:** pon el dominio en `site.domain`. El build genera `CNAME` y todas las URL absolutas (canonical, Open Graph,
-sitemap, JSON-LD, `404.html`) pasan a usarlo. Configura en el proveedor del dominio los registros DNS que indica GitHub Pages y,
-en *Settings → Pages*, comprueba el dominio y activa *Enforce HTTPS*.
+**Dominio propio (`guillermogarciarealpe.com`):** está en `site.domain`, así que todas las URL absolutas (canonical, Open Graph,
+`hreflang`, sitemap, `robots.txt`, JSON-LD y `404.html`) usan `https://guillermogarciarealpe.com/` y el build genera
+`dist/CNAME`. Pero **con la publicación por GitHub Actions, GitHub ignora el archivo `CNAME`**: el dominio se activa a mano
+(detalle en [02-arquitectura, «Dominio propio»](docs/wiki/02-arquitectura.md#dominio-propio-guillermogarciarealpecom)):
+
+1. **Verificar el dominio en la cuenta de GitHub** (contra el secuestro del dominio): perfil → *Settings → Pages → Add a domain*.
+   GitHub da un registro **TXT** `_github-pages-challenge-<usuario>` (`_github-pages-challenge-oscarnarvaez`) que se crea en el
+   registrador y **se deja** puesto; luego *Verify*.
+2. **DNS en el registrador:** quitar los registros de aparcamiento, redirección o reenvío que pone el registrador (y no usar
+   comodines `*`); en el apex (`@`), cuatro **A** `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
+   y cuatro **AAAA** `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153`; `www`,
+   **CNAME** a `oscarnarvaez.github.io`. Si hay registros CAA, uno debe autorizar `letsencrypt.org`. La propagación puede
+   tardar hasta 24 h.
+3. **Repositorio → *Settings → Pages → Custom domain*:** `guillermogarciarealpe.com` → *Save* (GitHub comprueba el DNS; en la interfaz aparece *DNS check successful*).
+4. Cuando el certificado esté listo, marcar ***Enforce HTTPS***.
+
+El `CNAME` generado se mantiene: es inofensivo y sirve si se cambia a publicación desde una rama.
 
 ## Flujo de trabajo y documentación
 

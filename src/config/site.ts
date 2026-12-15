@@ -117,7 +117,7 @@ export const site: SiteConfig = {
   office,
   electionYear,
   copyrightYear: 2027,
-  domain: null,
+  domain: 'guillermogarciarealpe.com',
   fallbackUrl: 'https://oscarnarvaez.github.io/guillermogarcia/',
   whatsapp: {
     number: null,

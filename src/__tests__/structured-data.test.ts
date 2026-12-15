@@ -1,11 +1,14 @@
 // JSON-LD (src/lib/structured-data.ts; 03-secciones «SEO», 02-arquitectura «URL del sitio», I-6, I-14) y su
 // comprobación sobre el HTML final (scripts/json-ld.mjs, D-8 de 06). Fase 5.
+// Las pruebas no dependen del valor real de `site.domain`: los dos casos de 02 («URL del sitio») se prueban
+// con configuraciones de prueba y las del sitio real comprueban que todo sale de `siteUrl()`.
 import { describe, expect, it } from 'vitest'
 import { site, type SiteConfig } from '@/config/site'
 import { comoVotar, type ComoVotarContent } from '@/content/comoVotar'
 import type { MediaVideo } from '@/content/media'
 import { prensa, type PrensaContent } from '@/content/prensa'
 import { buildHeadTags, buildSitemapXml } from '@/lib/seo'
+import { siteUrl } from '@/lib/site-url'
 import {
   buildStructuredData,
   serializeJsonLd,
@@ -20,6 +23,20 @@ import {
 } from '../../scripts/json-ld.mjs'
 
 const FALLBACK = 'https://oscarnarvaez.github.io/guillermogarcia/'
+const DOMAIN_URL = 'https://ejemplo.co/'
+const withDomain = (domain: string | null): SiteConfig => ({ ...site, domain })
+/** URL del sitio real, sea cual sea `site.domain`. */
+const SITE_URL = siteUrl()
+
+/**
+ * Los dos casos de 02 con configuraciones de prueba, y el sitio real con los valores por defecto
+ * (`undefined`: la configuración del build). Cada uno con la URL esperada.
+ */
+const CASES: readonly (readonly [string, SiteConfig | undefined, string])[] = [
+  ['sin dominio → fallbackUrl', withDomain(null), FALLBACK],
+  [`con dominio → ${DOMAIN_URL}`, withDomain('ejemplo.co'), DOMAIN_URL],
+  ['sitio real (site.ts) → siteUrl()', undefined, SITE_URL],
+]
 
 const nodeOf = (data: JsonLdDocument, type: string): JsonLdNode | undefined =>
   data['@graph'].find((node) => node['@type'] === type)
@@ -90,8 +107,8 @@ const filledPress: PrensaContent = {
   ],
 }
 
-describe('JSON-LD · grafo con el contenido actual (marcadores)', () => {
-  const data = buildStructuredData()
+describe.each(CASES)('JSON-LD · URL del sitio · %s', (_label, config, base) => {
+  const data = buildStructuredData({ config })
 
   it('es JSON con @context de schema.org y los 4 nodos base, enlazados por @id', () => {
     const parsed = JSON.parse(serializeJsonLd(data)) as JsonLdDocument
@@ -103,26 +120,48 @@ describe('JSON-LD · grafo con el contenido actual (marcadores)', () => {
       'Person',
     ])
     expect(parsed['@graph'].map((node) => node['@id'])).toEqual([
-      `${FALLBACK}#organization`,
-      `${FALLBACK}#website`,
-      `${FALLBACK}#webpage`,
-      `${FALLBACK}#person`,
+      `${base}#organization`,
+      `${base}#website`,
+      `${base}#webpage`,
+      `${base}#person`,
     ])
-    expect(nodeOf(parsed, 'WebSite')?.publisher).toEqual({ '@id': `${FALLBACK}#organization` })
+    expect(nodeOf(parsed, 'WebSite')?.publisher).toEqual({ '@id': `${base}#organization` })
     expect(nodeOf(parsed, 'WebPage')).toMatchObject({
-      isPartOf: { '@id': `${FALLBACK}#website` },
-      about: { '@id': `${FALLBACK}#person` },
+      isPartOf: { '@id': `${base}#website` },
+      about: { '@id': `${base}#person` },
       inLanguage: 'es-CO',
     })
-    expect(nodeOf(parsed, 'Person')?.affiliation).toEqual({ '@id': `${FALLBACK}#organization` })
+    expect(nodeOf(parsed, 'Person')?.affiliation).toEqual({ '@id': `${base}#organization` })
   })
+
+  it('todas las URL son absolutas, desde siteUrl(): ninguna empieza por "/"', () => {
+    const all = strings(data)
+    expect(all.filter(({ value }) => /^\.?\//.test(value))).toEqual([])
+    const urls = all.filter(({ key }) => ['@id', 'url'].includes(key))
+    expect(urls.length).toBeGreaterThan(8)
+    for (const { value } of urls) expect(value.startsWith(base)).toBe(true)
+    const text = serializeJsonLd(data)
+    for (const other of [FALLBACK, DOMAIN_URL].filter((url) => url !== base)) {
+      expect(text).not.toContain(other)
+    }
+    expect(nodeOf(data, 'Organization')?.logo).toEqual({
+      '@type': 'ImageObject',
+      url: `${base}img/brand/icon-512.png`,
+      width: 512,
+      height: 512,
+    })
+  })
+})
+
+describe('JSON-LD · grafo con el contenido actual (marcadores)', () => {
+  const data = buildStructuredData()
 
   it('Person: Guillermo García Realpe, candidato a la Gobernación de Nariño 2027, sin datos inventados', () => {
     const person = nodeOf(data, 'Person')
     expect(person).toMatchObject({
       name: 'Guillermo García Realpe',
       jobTitle: 'Candidato a la Gobernación de Nariño 2027',
-      url: FALLBACK,
+      url: SITE_URL,
     })
     // Sin foto real ni redes (null en site.ts): ni `image` (nunca el logo) ni `sameAs`.
     expect(Object.keys(person ?? {}).sort()).toEqual(
@@ -138,22 +177,8 @@ describe('JSON-LD · grafo con el contenido actual (marcadores)', () => {
     expect(serializeJsonLd(data)).not.toMatch(/\bnull\b|\bundefined\b|"\s*"/)
   })
 
-  it('todas las URL son absolutas, desde siteUrl(): ninguna empieza por "/"', () => {
-    const all = strings(data)
-    expect(all.filter(({ value }) => /^\.?\//.test(value))).toEqual([])
-    const urls = all.filter(({ key }) => ['@id', 'url'].includes(key))
-    expect(urls.length).toBeGreaterThan(8)
-    for (const { value } of urls) expect(value.startsWith(FALLBACK)).toBe(true)
-    expect(nodeOf(data, 'Organization')?.logo).toEqual({
-      '@type': 'ImageObject',
-      url: `${FALLBACK}img/brand/icon-512.png`,
-      width: 512,
-      height: 512,
-    })
-  })
-
   it('con dominio propio, todos los @id y URL usan el dominio', () => {
-    const custom = buildStructuredData({ config: { ...site, domain: 'ejemplo.co' } })
+    const custom = buildStructuredData({ config: withDomain('ejemplo.co') })
     const text = serializeJsonLd(custom)
     expect(text).not.toContain(FALLBACK)
     for (const node of custom['@graph']) expect(node['@id']).toMatch(/^https:\/\/ejemplo\.co\/#/)
@@ -177,7 +202,7 @@ describe('JSON-LD · con datos reales', () => {
     }
     const data = buildStructuredData({ config })
     expect(nodeOf(data, 'Person')).toMatchObject({
-      image: { url: `${FALLBACK}img/candidato/retrato.webp`, width: 800, height: 1000 },
+      image: { url: `${SITE_URL}img/candidato/retrato.webp`, width: 800, height: 1000 },
       sameAs: ['https://www.facebook.com/ejemplo'],
     })
     expect(nodeOf(data, 'Organization')?.sameAs).toEqual(['https://www.facebook.com/ejemplo'])
@@ -186,10 +211,10 @@ describe('JSON-LD · con datos reales', () => {
   it('VideoObject del video de «¿Cómo votar?» solo si existe, con URL absolutas del sitio', () => {
     const video = nodeOf(buildStructuredData({ comoVotar: withVideo }), 'VideoObject')
     expect(video).toMatchObject({
-      '@id': `${FALLBACK}#video-como-votar`,
+      '@id': `${SITE_URL}#video-como-votar`,
       name: VIDEO.title,
-      thumbnailUrl: [`${FALLBACK}video/como-votar.webp`],
-      contentUrl: `${FALLBACK}video/como-votar.mp4`,
+      thumbnailUrl: [`${SITE_URL}video/como-votar.webp`],
+      contentUrl: `${SITE_URL}video/como-votar.mp4`,
       uploadDate: '2027-01-15',
     })
     // Sin fecha en el contenido, sin VideoObject (Google exige uploadDate; nunca se inventa).
@@ -233,7 +258,7 @@ describe('JSON-LD · con datos reales', () => {
   it('Sala de prensa: ItemList con las notas publicadas y VideoObject por cada YouTube con id', () => {
     const data = buildStructuredData({ prensa: filledPress })
     const list = nodeOf(data, 'ItemList')
-    expect(list?.['@id']).toBe(`${FALLBACK}#press`)
+    expect(list?.['@id']).toBe(`${SITE_URL}#press`)
     expect(list?.itemListElement).toEqual([
       {
         '@type': 'ListItem',
@@ -251,15 +276,15 @@ describe('JSON-LD · con datos reales', () => {
     ])
     const videos = data['@graph'].filter((node) => node['@type'] === 'VideoObject')
     expect(videos.map((node) => node['@id'])).toEqual([
-      `${FALLBACK}#video-nota-a`,
-      `${FALLBACK}#video-nota-b`,
+      `${SITE_URL}#video-nota-a`,
+      `${SITE_URL}#video-nota-b`,
     ])
     expect(videos[0]).toMatchObject({
       thumbnailUrl: ['https://i.ytimg.com/vi/M7lc1UVf-VE/hqdefault.jpg'],
       embedUrl: 'https://www.youtube-nocookie.com/embed/M7lc1UVf-VE',
       uploadDate: '2027-02-01',
     })
-    expect(videos[1]?.thumbnailUrl).toEqual([`${FALLBACK}img/prensa/debate.webp`])
+    expect(videos[1]?.thumbnailUrl).toEqual([`${SITE_URL}img/prensa/debate.webp`])
   })
 
   it('el grafo completo pasa la comprobación del build (D-8)', () => {
@@ -300,11 +325,11 @@ describe('serializeJsonLd · seguro dentro de <script>', () => {
   })
 })
 
-describe('D-8 · jsonLdProblems (scripts/json-ld.mjs)', () => {
-  const canonical = `<link rel="canonical" href="${FALLBACK}" />`
-  const page = (json: string) =>
-    `<html><head>${canonical}<script type="application/ld+json">${json}</script></head></html>`
-  const valid = serializeJsonLd(buildStructuredData({ dateModified: '2026-12-14' }))
+describe.each(CASES)('D-8 · jsonLdProblems (scripts/json-ld.mjs) · %s', (_label, config, base) => {
+  const pageFor = (url: string, json: string) =>
+    `<html><head><link rel="canonical" href="${url}" /><script type="application/ld+json">${json}</script></head></html>`
+  const page = (json: string) => pageFor(base, json)
+  const valid = serializeJsonLd(buildStructuredData({ config, dateModified: '2026-12-14' }))
   const mutate = (edit: (data: { '@graph': Record<string, unknown>[] }) => void) => {
     const data = JSON.parse(valid) as { '@graph': Record<string, unknown>[] }
     edit(data)
@@ -313,6 +338,12 @@ describe('D-8 · jsonLdProblems (scripts/json-ld.mjs)', () => {
 
   it('acepta el JSON-LD del sitio', () => {
     expect(jsonLdProblems(page(valid)).problems).toEqual([])
+  })
+
+  it('rechaza un JSON-LD generado para otra URL que la canónica', () => {
+    for (const other of [FALLBACK, DOMAIN_URL].filter((url) => url !== base)) {
+      expect(jsonLdProblems(pageFor(other, valid)).problems.join('\n')).toMatch(/no empieza por/)
+    }
   })
 
   it.each([
@@ -354,28 +385,28 @@ describe('D-8 · jsonLdProblems (scripts/json-ld.mjs)', () => {
     [
       '@id repetido',
       mutate((d) => {
-        d['@graph'][1]!['@id'] = `${FALLBACK}#organization`
+        d['@graph'][1]!['@id'] = `${base}#organization`
       }),
       /@id repetido/,
     ],
     [
       'referencia rota',
       mutate((d) => {
-        d['@graph'][2]!.about = { '@id': `${FALLBACK}#nadie` }
+        d['@graph'][2]!.about = { '@id': `${base}#nadie` }
       }),
       /inexistente/,
     ],
     [
       'un fragmento de @id no válido',
       mutate((d) => {
-        d['@graph'][3]!['@id'] = `${FALLBACK}#video-a b#c`
+        d['@graph'][3]!['@id'] = `${base}#video-a b#c`
       }),
       /fragmento no válido/,
     ],
     [
       'un fragmento de @id con mayúsculas',
       mutate((d) => {
-        d['@graph'][3]!['@id'] = `${FALLBACK}#Person`
+        d['@graph'][3]!['@id'] = `${base}#Person`
       }),
       /fragmento no válido/,
     ],
