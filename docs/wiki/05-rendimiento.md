@@ -184,7 +184,7 @@ Presupuestos en la tabla de arriba, comprobados por `pnpm size` (D-5) y por `pnp
      a terceros permitida antes del clic es la miniatura de YouTube (`i.ytimg.com`), con carga diferida (o una miniatura propia).
    - Facebook: **sin SDK ni iframe**; imagen propia y enlace externo a la publicación (pestaña nueva, I-5). Desviación consciente
      respecto a Gustavo (`index.html:308-317`, iframe diferido): el plugin de Facebook pone cookies de terceros y no tiene modo sin
-     cookies (ver 03, «Equivalencias»).
+     cookies (ver 03, «Equivalencias»). Confirmada por el cliente el 2026-12-15.
 6. **Aurora:** carga diferida y condicionada (ver [04-animaciones.md](04-animaciones.md#aurora-condiciones-de-montaje)); se pausa fuera de pantalla.
 7. **Fuentes:** `font-display: swap`. La fuente de títulos se precarga si hace falta, sin provocar CLS. Hoy **no** se precarga
    ninguna: medido en la Fase 5 (Lighthouse móvil, 5 ejecuciones), precargar las dos `woff2` latinas lleva el CLS de 0,0014 a 0
