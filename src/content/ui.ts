@@ -40,12 +40,16 @@ export const ui = {
   followUs: 'Síguenos en redes',
   socialNav: 'Redes sociales',
   designedBy: 'Diseñado por:',
-  /** Nombre visible de cada red, en el orden en que se muestran (como en el sitio de Gustavo). */
+  /**
+   * Nombre visible de cada red, en el orden en que se muestran: el del sitio de Gustavo, con Threads (que él no
+   * tiene) detrás de Instagram, su red hermana.
+   */
   socialNetworks: {
     facebook: 'Facebook',
     x: 'X',
     tiktok: 'TikTok',
     instagram: 'Instagram',
+    threads: 'Threads',
     youtube: 'YouTube',
     linktree: 'Linktree',
   } satisfies Record<SocialNetwork, string>,

@@ -32,7 +32,7 @@ debajo de la navbar fija (WCAG 2.4.11). Las secciones no llevan `scroll-margin-t
 | Propuestas: una imagen | Rejilla de 6 ejes (icono, título y texto) con **SpotlightCard** y entrada escalonada (**AnimatedContent**) |
 | ¿Cómo votar?: tarjetón + video dentro de un marco de teléfono, cargado en diferido | Igual, con marcadores de tarjetón y video |
 | Sala de prensa: carrusel de 1/2/3 tarjetas por vista con embeds de YouTube/Facebook (iframes diferidos, `index.html:303-394`; Facebook en `index.html:308-317`) y enlace a nota | Igual para el carrusel y para YouTube, que usa una **fachada de clic para cargar**. **Desviación consciente para Facebook:** no se incrusta (ni iframe diferido ni fachada): **imagen propia + enlace externo**, sin SDK ni iframe. El video de Facebook se ve **en Facebook**, en otra pestaña, no en el sitio. Motivo: privacidad (el plugin de Facebook pone cookies de terceros y no tiene un modo sin cookies, a diferencia de `youtube-nocookie.com`) y rendimiento. Propuesta de la orquestación, **confirmada por el cliente el 2026-12-15** |
-| Footer: marca + navegación + redes + crédito "Diseñado por: ZOKY" | Igual, alimentado desde `site.ts`. Redes con la paleta (ver 01) |
+| Footer: marca + navegación + redes + crédito "Diseñado por: ZOKY" (`index.html:398-472`; redes en 415-463) | Igual, alimentado desde `site.ts`. Redes con la paleta (ver 01), en el orden de Gustavo y con **Threads** (que él no tiene) detrás de Instagram. Ver «Footer» |
 | WhatsApp flotante con etiqueta "CONTACTANOS" flotando en bucle (`styles.css:1203-1233`) | Igual, con la etiqueta "CONTÁCTANOS" (con tilde, ortografía correcta), que entra una sola vez sin flotar en bucle |
 | (No existe en Gustavo) | **Pantalla de carga del volcán** (intro), decisión del cliente del 2026-12-14 (Fase 7). Ver «Pantalla de carga (intro del volcán)» |
 | Página de voluntarios | **Fuera de la v1** |
@@ -184,3 +184,22 @@ pantalla debajo de él, la lava la cubre y la capa se desvanece hacia la página
 - Sin JS, los controles de los carruseles y los botones de reproducir no se muestran (`data-requires-js`): no funcionarían. Las
   tarjetas y diapositivas siguen visibles, y los rieles muestran su barra de desplazamiento para llegar con el ratón a las que no
   caben (en los dos carruseles).
+
+### Footer
+- Fondo `ggr-950` con `surface-dark` (foco `gold`). Tres bloques, como Gustavo: marca y texto, navegación (las mismas anclas que
+  la navbar; también es la alternativa sin JS al menú móvil) y «Síguenos en redes». Desde `md`, 3 columnas
+  (`1.1fr 1fr 1.4fr`, como su `.footer-inner`) si hay alguna red publicada, y 2 si no hay ninguna (no se reserva una columna
+  vacía); por debajo, una columna. Crédito «Diseñado por: ZOKY» debajo.
+- **Redes** (`site.social`, orden de `ui.socialNetworks`): Facebook, X, TikTok, Instagram, **Threads**, YouTube y Linktree.
+  Solo se publican las que tienen perfil (I-14; en desarrollo, las `null` se ven como «Pendiente»): hoy **Facebook, TikTok,
+  Instagram y Threads**. Cada una es un enlace externo (`target="_blank"`, `rel="noopener noreferrer"`, I-5) con glifo SVG
+  `currentColor` decorativo y el nombre visible; su nombre accesible empieza por él: «Threads de Guillermo García Realpe (se
+  abre en una pestaña nueva)» (WCAG 2.5.3). Glifo y texto blancos; en hover y en foco, borde y glifo `gold` (01), y anillo
+  `gold`.
+- **Rejilla de las redes:** tantas columnas como quepan de al menos 10rem (`repeat(auto-fill, minmax(min(100%, 10rem), 1fr))`):
+  2 en escritorio, como Gustavo, y 1 a 320–375 px, como su `max-width: 560px`. Cada botón mide ≥ 46 px de alto (tamaño
+  táctil). Con el texto al 200 % pasa a una columna; el glifo (18 px), el hueco (8 px) y el relleno lateral (12 px) van en px
+  porque no son texto, así que el nombre más largo («Instagram») cabe en los 224 px útiles a 320 px sin salirse de su columna
+  (`wrap-anywhere` solo como último recurso). Comprobado en el navegador a 320, 375 y 1440 px y al 200 %.
+- **Glifo de Threads:** el trazado oficial de Simple Icons (CC0), citado en `icons.tsx`; como ocupa todo su lienzo de 24×24,
+  se dibuja con `viewBox` `-2 -2 28 28` para que pese lo mismo que los de Gustavo.

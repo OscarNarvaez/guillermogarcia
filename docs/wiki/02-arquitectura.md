@@ -63,7 +63,7 @@ configuraciones de prueba y comprueban que el sitio real lo saca todo de `siteUr
 
 ### Marcadores (valores pendientes)
 
-Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, redes, foto del candidato).
+Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, las redes sin perfil, foto del candidato).
 
 - **Producción** (`pnpm build`): todo lo que dependa de un valor `null` **no se renderiza**.
 - **Desarrollo** (`pnpm dev`): se muestra desactivado (sin `href`, con `aria-disabled` y el texto o título "Pendiente"),
@@ -71,7 +71,13 @@ Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, redes
 
 ### Cómo cargar contenido real
 
-1. Datos de campaña → `src/config/site.ts`.
+1. Datos de campaña → `src/config/site.ts`. **Redes** (`site.social`, tipo `SocialNetwork`): Facebook, Instagram, Threads, X,
+   TikTok, YouTube y Linktree. Desde el 2026-12-15 tienen perfil Facebook, Instagram, Threads y TikTok; X, YouTube y Linktree
+   siguen en `null`. Cada URL es `https://`, del dominio de su red y **sin** parámetros ni fragmento (`social-urls.test.ts`):
+   el `?locale=es_LA` con que llegó la de Facebook forzaría el idioma de la interfaz de Facebook a quien haga clic, y un
+   `?_r=…&_t=…` (como el TikTok de Gustavo) es de seguimiento. Una red nueva necesita su valor en el tipo, su nombre en
+   `ui.socialNetworks` (que fija el orden del footer) y su glifo en `src/components/ui/icons.tsx` (`currentColor`, con su
+   fuente y licencia citadas; el de Threads es el de Simple Icons, CC0).
 2. Textos → `src/content/<sección>.ts`.
 3. Imágenes → `public/img/<sección>/` en **WebP o AVIF**, con ancho y alto reales declarados en el contenido.
 4. Videos → `public/video/` en MP4 (H.264), con póster en WebP y subtítulos WebVTT en español (obligatorios, WCAG 1.2.2).
@@ -94,7 +100,8 @@ Equivalen a los de Gustavo (`index.html:5-193`: meta en 5-57 y JSON-LD en 58-193
   `link rel="sitemap"`, Open Graph (`es_CO`, `og-image.jpg` de 1200×630) y X (`summary_large_image`; `twitter:site` solo si
   `social.x` tiene valor).
 - **JSON-LD** (un `@graph`): `Organization` (la campaña, con el logo cuadrado `icon-512.png`), `WebSite`, `WebPage` y `Person`
-  (nombre y cargo; foto y `sameAs` solo si existen), enlazados por `@id` (`<siteUrl()>#organization`, `#website`, `#webpage`,
+  (nombre y cargo; foto y `sameAs` solo si existen; `sameAs`, en `Organization` y `Person`, lleva las URL de `site.social` con
+  valor, en su orden, hoy Facebook, Instagram, Threads y TikTok), enlazados por `@id` (`<siteUrl()>#organization`, `#website`, `#webpage`,
   `#person`). `ItemList` de la Sala de prensa y `VideoObject` **solo** con datos reales (notas con URL o id de YouTube; el video
   de «¿Cómo votar?» solo si tiene `uploadDate`, que Google exige y nunca se inventa). Un `null` no genera nodo, propiedad ni URL
   (I-14). Una fecha de video que no sea ISO 8601 (AAAA-MM-DD) o un `id` de nota con algo distinto de minúsculas, dígitos y guiones

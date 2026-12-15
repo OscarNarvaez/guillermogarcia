@@ -25,6 +25,10 @@ import {
 const FALLBACK = 'https://oscarnarvaez.github.io/guillermogarcia/'
 const DOMAIN_URL = 'https://ejemplo.co/'
 const withDomain = (domain: string | null): SiteConfig => ({ ...site, domain })
+/** Todas las redes en `null` (las pruebas no dependen de las redes reales de site.ts). */
+const NO_SOCIAL = Object.fromEntries(
+  Object.keys(site.social).map((key) => [key, null]),
+) as unknown as SiteConfig['social']
 /** URL del sitio real, sea cual sea `site.domain`. */
 const SITE_URL = siteUrl()
 
@@ -163,11 +167,34 @@ describe('JSON-LD · grafo con el contenido actual (marcadores)', () => {
       jobTitle: 'Candidato a la Gobernación de Nariño 2027',
       url: SITE_URL,
     })
-    // Sin foto real ni redes (null en site.ts): ni `image` (nunca el logo) ni `sameAs`.
+    // Sin foto real (null en site.ts): sin `image` (nunca el logo). `sameAs` solo si hay alguna red.
+    const profiles = Object.values(site.social).filter((url) => url !== null)
     expect(Object.keys(person ?? {}).sort()).toEqual(
-      ['@id', '@type', 'affiliation', 'jobTitle', 'name', 'url'].sort(),
+      [
+        '@id',
+        '@type',
+        'affiliation',
+        'jobTitle',
+        'name',
+        'url',
+        ...(profiles.length > 0 ? ['sameAs'] : []),
+      ].sort(),
     )
-    expect(nodeOf(data, 'Organization')).not.toHaveProperty('sameAs')
+  })
+
+  it('sameAs (Person y Organization) = las redes de site.ts con perfil, Threads incluida; sin las null', () => {
+    const profiles = Object.values(site.social).filter((url) => url !== null)
+    expect(site.social.threads).not.toBeNull()
+    for (const type of ['Person', 'Organization']) {
+      const node = nodeOf(data, type)
+      if (profiles.length === 0) {
+        expect(node).not.toHaveProperty('sameAs')
+        continue
+      }
+      expect(node?.sameAs).toEqual(profiles)
+      expect(node?.sameAs).toContain(site.social.threads)
+    }
+    for (const url of profiles) expect(url).toMatch(/^https:\/\/[^?#]+$/)
   })
 
   it('los null de site.ts y content/ no generan nodos: sin ItemList ni VideoObject', () => {
@@ -198,7 +225,7 @@ describe('JSON-LD · con datos reales', () => {
     const config: SiteConfig = {
       ...site,
       portrait: { path: 'img/candidato/retrato.webp', width: 800, height: 1000 },
-      social: { ...site.social, facebook: 'https://www.facebook.com/ejemplo', x: null },
+      social: { ...NO_SOCIAL, facebook: 'https://www.facebook.com/ejemplo' },
     }
     const data = buildStructuredData({ config })
     expect(nodeOf(data, 'Person')).toMatchObject({
@@ -206,6 +233,22 @@ describe('JSON-LD · con datos reales', () => {
       sameAs: ['https://www.facebook.com/ejemplo'],
     })
     expect(nodeOf(data, 'Organization')?.sameAs).toEqual(['https://www.facebook.com/ejemplo'])
+  })
+
+  it('sin ninguna red: ni Person ni Organization llevan sameAs (sin listas vacías, I-14)', () => {
+    const data = buildStructuredData({ config: { ...site, social: NO_SOCIAL } })
+    expect(nodeOf(data, 'Person')).not.toHaveProperty('sameAs')
+    expect(nodeOf(data, 'Organization')).not.toHaveProperty('sameAs')
+  })
+
+  it('Threads entra en sameAs como cualquier otra red', () => {
+    const config: SiteConfig = {
+      ...site,
+      social: { ...NO_SOCIAL, threads: 'https://www.threads.com/@ejemplo' },
+    }
+    const data = buildStructuredData({ config })
+    expect(nodeOf(data, 'Person')?.sameAs).toEqual(['https://www.threads.com/@ejemplo'])
+    expect(nodeOf(data, 'Organization')?.sameAs).toEqual(['https://www.threads.com/@ejemplo'])
   })
 
   it('VideoObject del video de «¿Cómo votar?» solo si existe, con URL absolutas del sitio', () => {

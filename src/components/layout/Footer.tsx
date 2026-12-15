@@ -22,12 +22,22 @@ export const FOOTER_GRID_WITH_SOCIAL = 'md:grid-cols-[1.1fr_1fr_1.4fr]'
 export const FOOTER_GRID_WITHOUT_SOCIAL = 'md:grid-cols-[1.1fr_1fr]'
 
 /**
+ * Columnas de la lista de redes: tantas como quepan de al menos 10rem (2 en escritorio, como Gustavo, y 1 en
+ * 320–375 px, como su `max-width: 560px`). El mínimo va en rem para que, con el texto al 200 %, pase a una
+ * columna en vez de desbordar; `min(100%, …)` evita que una columna sea más ancha que el footer.
+ */
+export const SOCIAL_LIST_COLUMNS = 'grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))]'
+
+/**
  * Footer oscuro (`ggr-950`, `surface-dark`: foco `gold`), como el de Gustavo (`index.html:398-472`): marca,
  * texto, navegación (mismas anclas que la navbar), redes de `site.social` y crédito "Diseñado por: ZOKY".
  * Las redes `null` no se publican en producción (I-14); si no queda ninguna, tampoco el bloque "Síguenos".
  * Redes con la paleta (01-marca): glifo y texto blancos; en hover y en foco, borde y glifo `gold`.
  * Con el texto al 200 % en móvil (C-2 del centinela de la Fase 6): una columna `grid-cols-1` (`minmax(0, 1fr)`,
- * no crece hasta la palabra más larga) y la marca se parte. Su navegación es también la alternativa sin JS al
+ * no crece hasta la palabra más larga) y la marca se parte. En los botones de redes, el glifo (18 px), el hueco
+ * (8 px) y el relleno lateral (12 px) van en px, porque no son texto (como las flechas del carrusel): a tamaño
+ * normal miden lo mismo que en rem y, con el texto al 200 %, el nombre más largo («Instagram») cabe en los
+ * 224 px de 320 px sin salirse de su columna; `wrap-anywhere` solo lo partiría si aun así no cupiera. Su navegación es también la alternativa sin JS al
  * menú móvil (C-3).
  */
 export function Footer() {
@@ -66,19 +76,19 @@ export function Footer() {
         {networks.length > 0 && (
           <section aria-label={ui.socialNav} className="grid content-start gap-3">
             <p className="font-bold">{ui.followUs}</p>
-            <ul className="grid grid-cols-2 gap-2.5">
+            <ul data-social-list className={`grid gap-2.5 ${SOCIAL_LIST_COLUMNS}`}>
               {networks.map(({ network, name, link }) => (
                 <li key={network}>
                   <ExternalLink
                     link={link}
                     label={`${name} ${ui.socialOf} ${site.name} ${ui.opensInNewTab}`}
-                    className="group flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-3 py-2.5 font-bold text-white transition-ui duration-200 ease-out hover:border-gold focus-visible:border-gold"
+                    className="group flex items-center gap-[8px] rounded-xl border border-white/20 bg-white/5 px-[12px] py-2.5 font-bold text-white transition-ui duration-200 ease-out hover:border-gold focus-visible:border-gold"
                   >
                     <SocialIcon
                       network={network}
-                      className="size-[1.125rem] shrink-0 text-white transition-ui duration-200 ease-out group-hover:text-gold group-focus-visible:text-gold"
+                      className="size-[18px] shrink-0 text-white transition-ui duration-200 ease-out group-hover:text-gold group-focus-visible:text-gold"
                     />
-                    <span>{name}</span>
+                    <span className="min-w-0 wrap-anywhere">{name}</span>
                   </ExternalLink>
                 </li>
               ))}

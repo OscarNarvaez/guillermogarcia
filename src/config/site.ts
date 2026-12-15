@@ -4,7 +4,8 @@
  * "Pendiente" (src/lib/pending.ts). Los scripts de build lo leen a través de src/entry-server.tsx.
  */
 
-export type SocialNetwork = 'facebook' | 'instagram' | 'x' | 'tiktok' | 'youtube' | 'linktree'
+export type SocialNetwork =
+  'facebook' | 'instagram' | 'threads' | 'x' | 'tiktok' | 'youtube' | 'linktree'
 
 export interface SiteConfig {
   /** Nombre completo del candidato. */
@@ -36,7 +37,10 @@ export interface SiteConfig {
     /** Mensaje con el que se abre la conversación. */
     readonly message: string
   }
-  /** URL completa de cada perfil. */
+  /**
+   * URL completa de cada perfil (`https://`, sin `?…` ni `#…`: `social-urls.test.ts`). El orden de esta
+   * lista es el de `sameAs` en el JSON-LD; el del footer lo da `ui.socialNetworks`.
+   */
   readonly social: Readonly<Record<SocialNetwork, string | null>>
   readonly seo: {
     readonly title: string
@@ -123,11 +127,14 @@ export const site: SiteConfig = {
     number: null,
     message: `Hola, quiero saber más sobre la campaña de ${name} a la ${office} ${electionYear}.`,
   },
+  // Perfiles confirmados por el cliente (2026-12-15). Sin parámetros de seguimiento ni de idioma: la URL de
+  // Facebook llegó con `?locale=es_LA`, que forzaría el idioma de la interfaz de Facebook a quien haga clic.
   social: {
-    facebook: null,
-    instagram: null,
+    facebook: 'https://www.facebook.com/GuillermoGarciaRealpe/',
+    instagram: 'https://www.instagram.com/ggarciarealpe',
+    threads: 'https://www.threads.com/@ggarciarealpe',
     x: null,
-    tiktok: null,
+    tiktok: 'https://www.tiktok.com/@ggarciarealpe',
     youtube: null,
     linktree: null,
   },

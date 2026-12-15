@@ -5,9 +5,10 @@ Sitio de campaña de una sola página para la candidatura de **Guillermo García
 con la estética propia de la campaña. Se prerenderiza en el build, así que todo el contenido se ve también sin JavaScript, y se
 publica en GitHub Pages.
 
-La v1 usa **Lorem ipsum** y marcadores: los datos reales (WhatsApp, redes, textos, fotos y videos) se cargan en la
-configuración cuando lleguen (ver [Personalización rápida](#personalización-rápida)). El dominio ya está definido:
-**guillermogarciarealpe.com** (falta configurarlo en el DNS y en GitHub: ver [Despliegue](#despliegue)).
+La v1 usa **Lorem ipsum** y marcadores: los datos reales (WhatsApp, textos, fotos y videos) se cargan en la
+configuración cuando lleguen (ver [Personalización rápida](#personalización-rápida)). Las redes sociales ya están cargadas
+(Facebook, Instagram, Threads y TikTok) y el dominio ya está definido: **guillermogarciarealpe.com** (falta configurarlo en
+el DNS y en GitHub: ver [Despliegue](#despliegue)).
 
 ## Características principales
 
@@ -104,7 +105,12 @@ contenido real»](docs/wiki/02-arquitectura.md#cómo-cargar-contenido-real).
   - `whatsapp.number`: número internacional **con el indicativo de país** (Colombia: `57` + 10 dígitos, por ejemplo
     `"573001234567"`; se admiten espacios y `+`). Un celular colombiano sin el `57` hace fallar el build a propósito, porque
     wa.me lo enviaría a otro país. `whatsapp.message`: el mensaje con que se abre la conversación.
-  - `social.*`: la URL completa de cada perfil (Facebook, Instagram, X, TikTok, YouTube, Linktree).
+  - `social.*`: la URL completa de cada perfil, `https://` y sin parámetros (`?locale=…`, `?_r=…`) ni `#…`: una prueba lo
+    exige. Redes disponibles: Facebook, Instagram, Threads, X, TikTok, YouTube y Linktree. Hoy tienen perfil Facebook,
+    Instagram, Threads y TikTok; X, YouTube y Linktree siguen en `null` y no se publican. En el footer salen en el orden de
+    `ui.socialNetworks` (`src/content/ui.ts`) y en el JSON-LD (`sameAs`), en el de `site.social`. `twitter:site` solo existe
+    si `social.x` tiene valor. Una red nueva se añade al tipo `SocialNetwork` (`site.ts`), a `ui.socialNetworks` y a
+    `src/components/ui/icons.tsx` (glifo `currentColor`, citando su fuente y licencia).
   - `domain`: el dominio propio, sin protocolo ni barra (hoy `"guillermogarciarealpe.com"`). Ver [Despliegue](#despliegue).
   - `portrait`: la foto del candidato para los datos estructurados (JSON-LD).
 - **Textos** (`src/content/<sección>.ts`): uno por sección. Las etiquetas de la interfaz («Pausar», «Leer la nota»…), en

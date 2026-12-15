@@ -121,14 +121,29 @@ describe('buildHeadTags()', () => {
     expect(head).toContain('<meta name="geo.placename" content="Nariño, Colombia" />')
   })
 
-  it('twitter:site solo si hay perfil de X (null → no se publica, I-14)', () => {
-    expect(site.social.x).toBeNull()
-    expect(head).not.toContain('twitter:site')
+  it('twitter:site solo si hay perfil de X (null → no se publica, I-14), aunque haya otras redes', () => {
+    // Sitio real: twitter:site existe si y solo si `social.x` tiene valor (las demás redes no cuentan).
+    expect(head.includes('twitter:site')).toBe(site.social.x !== null)
+    const allButX = buildHeadTags({
+      ...site,
+      social: {
+        facebook: 'https://www.facebook.com/ejemplo',
+        instagram: 'https://www.instagram.com/ejemplo',
+        threads: 'https://www.threads.com/@ejemplo',
+        x: null,
+        tiktok: 'https://www.tiktok.com/@ejemplo',
+        youtube: 'https://www.youtube.com/@ejemplo',
+        linktree: 'https://linktr.ee/ejemplo',
+      },
+    })
+    expect(allButX).not.toContain('twitter:site')
     const withX = buildHeadTags({
       ...site,
       social: { ...site.social, x: 'https://x.com/ggr_2027' },
     })
     expect(withX).toContain('<meta name="twitter:site" content="@ggr_2027" />')
+    // Un perfil de Threads (`@usuario`) no es de X: nunca da twitter:site.
+    expect(xHandle('https://www.threads.com/@ejemplo')).toBeNull()
     expect(xHandle('https://twitter.com/ejemplo/')).toBe('@ejemplo')
     expect(xHandle('https://www.x.com/ejemplo?lang=es')).toBe('@ejemplo')
     expect(xHandle('https://example.org/ejemplo')).toBeNull()

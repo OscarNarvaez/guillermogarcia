@@ -21,6 +21,7 @@ vi.mock('@/config/site', async (importOriginal) => {
       social: {
         facebook: 'https://www.facebook.com/ejemplo',
         instagram: 'https://www.instagram.com/ejemplo',
+        threads: 'https://www.threads.com/@ejemplo',
         x: 'https://x.com/ejemplo',
         tiktok: 'https://www.tiktok.com/@ejemplo',
         youtube: 'https://www.youtube.com/@ejemplo',
@@ -122,17 +123,19 @@ describe('T-5 · enlaces externos', () => {
     }
   }
 
-  it('con todos los datos rellenos: CTA, WhatsApp, 6 redes y crédito llevan target y rel', () => {
+  it('con todos los datos rellenos: CTA, WhatsApp, las 7 redes (Threads incluida) y crédito llevan target y rel', () => {
     const { container } = render(<App />)
     const links = externalLinks(container)
     const hrefs = links.map((link) => link.getAttribute('href'))
-    // CTA de la navbar + botón flotante (mismo enlace), 6 redes y el crédito de ZOKY.
+    // CTA de la navbar + botón flotante (mismo enlace), 7 redes y el crédito de ZOKY.
     expect(
       hrefs.filter((href) => href?.startsWith('https://wa.me/573001234567?text=')),
     ).toHaveLength(2)
     expect(hrefs).toEqual(expect.arrayContaining(Object.values(site.social)))
     expect(hrefs).toContain(site.credits.url)
-    expect(links).toHaveLength(2 + 6 + 1)
+    expect(Object.keys(site.social)).toHaveLength(7)
+    expect(hrefs).toContain('https://www.threads.com/@ejemplo')
+    expect(links).toHaveLength(2 + 7 + 1)
     expectSafe(links)
   })
 

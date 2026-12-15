@@ -22,7 +22,8 @@ para la estructura y el comportamiento. La estética propia de Guillermo está e
 
 ## Estado del contenido
 
-La v1 usa **Lorem ipsum** y marcadores. Los datos reales (WhatsApp, redes, textos, imágenes y videos)
+La v1 usa **Lorem ipsum** y marcadores. Los datos reales (WhatsApp, textos, imágenes y videos)
 se cargan en `src/config/site.ts` y `src/content/` cuando lleguen. Ver [02-arquitectura.md](02-arquitectura.md#cómo-cargar-contenido-real).
+Las redes sociales ya están en `site.ts` (Facebook, Instagram, Threads y TikTok; X, YouTube y Linktree siguen en `null`).
 El dominio ya está en `site.ts` (`guillermogarciarealpe.com`); el DNS y *Settings → Pages* se configuran a mano
 (02, «Despliegue» → «Dominio propio»).
