@@ -16,4 +16,4 @@ Sitio de campaña en React (Vite + React 19 + TypeScript + Tailwind v4), basado 
 
 Los agentes están definidos en `.claude/agents/`: `programador`, `centinela` y `verificador`.
 El ciclo y el formato de los reportes se explican en [docs/wiki/07-flujo-agentes.md](docs/wiki/07-flujo-agentes.md).
-Ningún cambio se confirma (commit) sin veredicto **APROBADO** del verificador.
+Ningún cambio se confirma (commit) sin veredicto **APROBADO** del verificador..
