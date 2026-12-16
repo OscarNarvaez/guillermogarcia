@@ -36,11 +36,11 @@ export interface ProfileFact {
 
 export const trayectoria = {
   header: {
-    eyebrow: 'Trayectoria',
+    eyebrow: '',
     title: site.name,
     slogan: 'Un nariñense que trabaja por la gente y por la vida',
     tagline:
-      'Trabajador, deportista y amante de las causas sociales, ambientalistas y animalistas.',
+      '',
   },
   profile: {
     section: { id: 'perfil', title: 'Perfil' } satisfies SectionInfo,
