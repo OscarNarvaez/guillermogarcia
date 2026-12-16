@@ -42,7 +42,6 @@ const leyes = {
     'Ley 1845 de electrificación rural',
     'Ley de los 400 años de Barbacoas (Nariño)',
     'Ley de los 100 años de Albán (Nariño)',
-    'Ley para incluir la protección de los animales en los planes de desarrollo nacional, departamental y municipal',
     'Ley 1851 contra la pesca ilegal',
     'Ley 1751 de 2015: derecho fundamental a la salud',
     'Fomento a la producción de gallinas libres de jaulas',
@@ -50,6 +49,7 @@ const leyes = {
     'Proyecto de ley para la prohibición del glifosato',
     'Fomento y protección de las abejas',
     'Ley del biodiésel y biocombustibles',
+    'Ley para incluir la protección de los animales en los planes de desarrollo nacional, departamental y municipal',
   ],
 } as const satisfies GestionGroup
 
