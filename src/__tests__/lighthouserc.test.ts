@@ -48,9 +48,14 @@ describe('lighthouserc.json · la puerta mide sin GPU y con movimiento (05)', ()
     expect(rc.ci.collect.numberOfRuns ?? 1).toBeGreaterThanOrEqual(3)
   })
 
-  it('mide solo index.html: dist/404.html es noindex a propósito y no entra en las metas', () => {
-    // Sin `collect.url`, Lighthouse CI descubre todos los HTML de dist/ y la 404 (noindex) suspende SEO.
-    expect(rc.ci.collect.url).toEqual(['http://localhost/index.html'])
+  it('mide las tres páginas y no la 404: dist/404.html es noindex a propósito y no entra en las metas', () => {
+    // Sin `collect.url`, Lighthouse CI descubre todos los HTML de dist/ y la 404 (noindex) suspende SEO. Las metas
+    // de 05 se asertan en cada URL: inicio, Trayectoria y Leyes y gestiones (02, «Páginas»).
+    expect(rc.ci.collect.url).toEqual([
+      'http://localhost/index.html',
+      'http://localhost/trayectoria.html',
+      'http://localhost/gestion.html',
+    ])
   })
 
   it('aserta, como error y con la mediana, las metas de 05', () => {

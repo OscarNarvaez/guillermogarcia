@@ -1,13 +1,13 @@
 # Guillermo García Realpe · Gobernación de Nariño 2027
 
-Sitio de campaña de una sola página para la candidatura de **Guillermo García Realpe** a la **Gobernación de Nariño 2027**
+Sitio de campaña (una página principal y dos subpáginas) para la candidatura de **Guillermo García Realpe** a la **Gobernación de Nariño 2027**
 (lema: *«Nariño se respeta»*). Tiene la misma estructura y el mismo comportamiento que el sitio de referencia de Gustavo García,
 con la estética propia de la campaña. Se prerenderiza en el build, así que todo el contenido se ve también sin JavaScript, y se
 publica en GitHub Pages.
 
 La v1 usa **Lorem ipsum** y marcadores: los datos reales (WhatsApp, textos, fotos y videos) se cargan en la
 configuración cuando lleguen (ver [Personalización rápida](#personalización-rápida)). Las redes sociales ya están cargadas
-(Facebook, Instagram, Threads y TikTok) y el dominio ya está definido: **guillermogarciarealpe.com** (falta configurarlo en
+(Facebook, Instagram, Threads, TikTok y X) y el dominio ya está definido: **guillermogarciarealpe.com** (falta configurarlo en
 el DNS y en GitHub: ver [Despliegue](#despliegue)).
 
 ## Características principales
@@ -23,7 +23,11 @@ el DNS y en GitHub: ver [Despliegue](#despliegue)).
   (overlay con foco atrapado, `Esc` y bloqueo del scroll). Chispas doradas (ClickSpark) al hacer clic.
 - **Hero** claro con el logo como `<h1>` (el elemento LCP, nunca oculto), fondo Aurora en WebGL (solo si el equipo lo permite;
   si no, un degradado estático), subtítulo animado (SplitText) y CTA «Conoce mis propuestas».
-- **Quién soy**: carrusel con autoavance de 7 s, botón de pausa, flechas, puntos y teclado, y el resumen.
+- **Quién soy**: carrusel con autoavance de 7 s, botón de pausa, flechas, puntos y teclado, el resumen y dos botones a las
+  subpáginas.
+- **Trayectoria** (`/trayectoria`) y **Leyes y gestiones** (`/gestion`): perfil, línea de tiempo de cargos y causas
+  (SpotlightCard); cifras y pestañas accesibles de leyes, gestiones y debates (sin JavaScript, los tres grupos a la vista).
+  Cada una es un HTML prerenderizado propio, con su SEO y su JSON-LD, sin la intro del volcán.
 - **Propuestas**: 6 ejes en tarjetas con haz de luz (SpotlightCard) y entrada escalonada.
 - **¿Cómo votar?**: tarjetón y video dentro de un marco de teléfono, cargado en diferido.
 - **Sala de prensa**: carrusel de 1, 2 o 3 notas por vista. YouTube con fachada de clic (sin cookies hasta reproducir);
@@ -33,7 +37,7 @@ el DNS y en GitHub: ver [Despliegue](#despliegue)).
   página `404.html` propia.
 - **Accesibilidad**: HTML semántico, «Saltar al contenido», foco visible con la paleta, `prefers-reduced-motion` respetado
   en todo y texto ampliable al 200 % sin desplazamiento horizontal.
-- **Rendimiento**: JS inicial ≈ 95 KB gzip; GSAP (animaciones) y Aurora se descargan en diferido y solo cuando hacen falta;
+- **Rendimiento**: JS inicial ≈ 100 KB gzip en el inicio (≈ 104 KB en las subpáginas, con su contenido); GSAP (animaciones) y Aurora se descargan en diferido y solo cuando hacen falta;
   presupuestos de peso y metas de Lighthouse comprobados en cada `pnpm check` y en el CI.
 
 ## Stack
@@ -61,7 +65,7 @@ pnpm dev          # servidor de desarrollo; los datos pendientes (null) se ven c
 pnpm build        # cliente + SSR + prerender + robots.txt, sitemap.xml, 404.html y CNAME en dist/
 pnpm preview      # sirve dist/
 pnpm check        # lint + typecheck + test + build + size: obligatorio antes de cada commit
-pnpm lhci         # Lighthouse CI sobre dist/ con las metas de la wiki
+pnpm lhci         # Lighthouse CI sobre dist/ (las tres páginas) con las metas de la wiki
 pnpm images       # regenera los derivados del logo, los favicons y la imagen OG
 pnpm video        # regenera los videos y pósters de la intro (descarga ffmpeg con pnpm dlx la primera vez)
 pnpm format       # Prettier
@@ -107,7 +111,7 @@ contenido real»](docs/wiki/02-arquitectura.md#cómo-cargar-contenido-real).
     wa.me lo enviaría a otro país. `whatsapp.message`: el mensaje con que se abre la conversación.
   - `social.*`: la URL completa de cada perfil, `https://` y sin parámetros (`?locale=…`, `?_r=…`) ni `#…`: una prueba lo
     exige. Redes disponibles: Facebook, Instagram, Threads, X, TikTok, YouTube y Linktree. Hoy tienen perfil Facebook,
-    Instagram, Threads y TikTok; X, YouTube y Linktree siguen en `null` y no se publican. En el footer salen en el orden de
+    Instagram, Threads, TikTok y X (`https://x.com/GGarciaRealpe`); YouTube y Linktree siguen en `null` y no se publican. En el footer salen en el orden de
     `ui.socialNetworks` (`src/content/ui.ts`) y en el JSON-LD (`sameAs`), en el de `site.social`. `twitter:site` solo existe
     si `social.x` tiene valor. Una red nueva se añade al tipo `SocialNetwork` (`site.ts`), a `ui.socialNetworks` y a
     `src/components/ui/icons.tsx` (glifo `currentColor`, citando su fuente y licencia).
@@ -115,6 +119,10 @@ contenido real»](docs/wiki/02-arquitectura.md#cómo-cargar-contenido-real).
   - `portrait`: la foto del candidato para los datos estructurados (JSON-LD).
 - **Textos** (`src/content/<sección>.ts`): uno por sección. Las etiquetas de la interfaz («Pausar», «Leer la nota»…), en
   `src/content/ui.ts`.
+- **Subpáginas** (ver [02-arquitectura, «Páginas»](docs/wiki/02-arquitectura.md#páginas-trayectoria-y-gestión)):
+  `src/content/trayectoria.ts` (perfil, cargos y causas), `src/content/gestion.ts` (leyes, gestiones y debates: las cifras
+  21, 12 y 8 se cuentan solas al añadir o quitar elementos de las listas; «+60» es un texto fijo) y `src/content/pages.ts`
+  (nombre, título y descripción de cada subpágina para buscadores, y el texto de su botón en «Quién soy»).
 - **Notas de prensa** (`src/content/prensa.ts`): YouTube (id del video), Facebook (URL de la publicación + imagen propia) o nota
   (URL `https://` + imagen), cada una con fecha, título y resumen.
 - **Video de «¿Cómo votar?»** (`src/content/comoVotar.ts`): MP4 (H.264) en `public/video/`, póster WebP, medidas reales y

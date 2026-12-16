@@ -4,10 +4,11 @@ import { BrandMonogram } from '@/components/ui/BrandMonogram'
 import { ExternalLink } from '@/components/ui/ExternalLink'
 import { CloseIcon, MenuIcon } from '@/components/ui/icons'
 import { site } from '@/config/site'
-import { navigation } from '@/content/navigation'
+import { navigationFor } from '@/content/navigation'
 import { ui } from '@/content/ui'
 import { DESKTOP_NAV_QUERY, usePrefersReducedMotion } from '@/hooks/useMediaQuery'
 import { useScrolledPast } from '@/hooks/useScrolledPast'
+import { pageHref, type PageId } from '@/lib/pages'
 import { palette } from '@/lib/palette'
 import { pendingLinkProps, type PendingLinkProps } from '@/lib/pending'
 import { siteWhatsappUrl } from '@/lib/whatsapp'
@@ -63,8 +64,12 @@ function WriteUsCta({
  * scroll del body bloqueado, el resto de la página `inert` y el foco atrapado (Tab y Shift+Tab ciclan
  * dentro). Se cierra con ✕, con `Esc`, al pulsar un enlace o al pasar a escritorio; con ✕ y `Esc` el foco vuelve a la hamburguesa (al pulsar un enlace, el foco sigue
  * al ancla de destino). El bloqueo y el `inert` se liberan siempre en la limpieza del efecto.
+ *
+ * En las subpáginas (Trayectoria, Leyes y gestiones; 03-secciones) los enlaces llevan a las secciones del inicio
+ * (`./#quien-soy`…, `navigationFor`) y el monograma es un enlace a la página de inicio, no un botón que sube.
  */
-export function Navbar() {
+export function Navbar({ page = 'inicio' }: { page?: PageId }) {
+  const links = navigationFor(page)
   const [open, setOpen] = useState(false)
   const scrolled = useScrolledPast(SCROLL_OFFSET)
   const reducedMotion = usePrefersReducedMotion()
@@ -168,18 +173,28 @@ export function Navbar() {
           disabled={reducedMotion}
         >
           <div className="mx-auto flex h-18 max-w-[71.75rem] items-center justify-between gap-4 px-6">
-            <button
-              type="button"
-              onClick={scrollToTop}
-              aria-label={`${site.name}: ${ui.backToTop}`}
-              className="-ml-1 min-w-0 rounded-lg p-1"
-            >
-              <BrandMonogram className="block h-auto w-[159px] max-w-full" />
-            </button>
+            {page === 'inicio' ? (
+              <button
+                type="button"
+                onClick={scrollToTop}
+                aria-label={`${site.name}: ${ui.backToTop}`}
+                className="-ml-1 min-w-0 rounded-lg p-1"
+              >
+                <BrandMonogram className="block h-auto w-[159px] max-w-full" />
+              </button>
+            ) : (
+              <a
+                href={pageHref('inicio')}
+                aria-label={`${site.name}: ${ui.goHome}`}
+                className="-ml-1 min-w-0 rounded-lg p-1"
+              >
+                <BrandMonogram className="block h-auto w-[159px] max-w-full" />
+              </a>
+            )}
 
             <nav aria-label={ui.mainNav} className="hidden min-[901px]:block">
               <ul className="flex items-center gap-1">
-                {navigation.map((link) => (
+                {links.map((link) => (
                   <li key={link.href}>
                     <a
                       href={link.href}
@@ -232,7 +247,7 @@ export function Navbar() {
           </button>
           <nav aria-label={ui.mainNav}>
             <ul className="flex flex-col items-center gap-6 text-center">
-              {navigation.map((link, index) => (
+              {links.map((link, index) => (
                 <li key={link.href}>
                   <a
                     ref={index === 0 ? firstLinkRef : undefined}

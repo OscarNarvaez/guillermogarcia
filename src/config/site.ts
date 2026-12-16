@@ -129,11 +129,12 @@ export const site: SiteConfig = {
   },
   // Perfiles confirmados por el cliente (2026-12-15). Sin parámetros de seguimiento ni de idioma: la URL de
   // Facebook llegó con `?locale=es_LA`, que forzaría el idioma de la interfaz de Facebook a quien haga clic.
+  // X (@GGarciaRealpe) llegó con la biografía del candidato (2026-12-15); con ella se publica `twitter:site`.
   social: {
     facebook: 'https://www.facebook.com/GuillermoGarciaRealpe/',
     instagram: 'https://www.instagram.com/ggarciarealpe',
     threads: 'https://www.threads.com/@ggarciarealpe',
-    x: null,
+    x: 'https://x.com/GGarciaRealpe',
     tiktok: 'https://www.tiktok.com/@ggarciarealpe',
     youtube: null,
     linktree: null,

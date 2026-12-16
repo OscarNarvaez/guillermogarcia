@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ProposalIconName } from '@/content/propuestas'
+import type { CauseIconName } from '@/content/trayectoria'
 import type { SocialNetwork } from '@/config/site'
 
 /**
@@ -139,6 +140,23 @@ export function ChevronIcon({
   )
 }
 
+export function ArrowLeftIcon({ className }: IconProps) {
+  return (
+    <StrokeIcon className={className}>
+      <path d="M19 12H5M11 6l-6 6 6 6" />
+    </StrokeIcon>
+  )
+}
+
+/** ✓ de las listas de «Leyes y gestiones». */
+export function CheckIcon({ className }: IconProps) {
+  return (
+    <StrokeIcon className={className}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </StrokeIcon>
+  )
+}
+
 export function ArrowRightIcon({ className }: IconProps) {
   return (
     <StrokeIcon className={className}>
@@ -232,4 +250,31 @@ const PROPOSAL_GLYPHS: Record<ProposalIconName, ReactNode> = {
 
 export function ProposalIcon({ name, className }: IconProps & { name: ProposalIconName }) {
   return <StrokeIcon className={className}>{PROPOSAL_GLYPHS[name]}</StrokeIcon>
+}
+
+/**
+ * Iconos de las causas de «Trayectoria» (con la gente, con el ambiente, con los animales), dibujados aquí como los
+ * de Propuestas: trazo de 24×24 con `currentColor`.
+ */
+const CAUSE_GLYPHS: Record<CauseIconName, ReactNode> = {
+  people: PROPOSAL_GLYPHS.people,
+  leaf: (
+    <>
+      <path d="M5 19c0-8 5-13 14-14-.5 9-5.5 14-14 14z" />
+      <path d="M5 19l7.5-7.5" />
+    </>
+  ),
+  paw: (
+    <>
+      <path d="M12 12.5c-2.6 0-5 2.6-5 5 0 1.5 1.2 2.5 2.6 2.5 1 0 1.6-.5 2.4-.5s1.4.5 2.4.5c1.4 0 2.6-1 2.6-2.5 0-2.4-2.4-5-5-5z" />
+      <circle cx="8.25" cy="7.25" r="1.75" />
+      <circle cx="15.75" cy="7.25" r="1.75" />
+      <circle cx="4.75" cy="11.5" r="1.5" />
+      <circle cx="19.25" cy="11.5" r="1.5" />
+    </>
+  ),
+}
+
+export function CauseIcon({ name, className }: IconProps & { name: CauseIconName }) {
+  return <StrokeIcon className={className}>{CAUSE_GLYPHS[name]}</StrokeIcon>
 }

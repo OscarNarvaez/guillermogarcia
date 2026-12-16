@@ -363,6 +363,17 @@ html:not(.js) [data-requires-js] {
 }
 
 /*
+ * Paneles inactivos de las pestañas (ui/Tabs, «Leyes y gestiones»; 03-secciones): el patrón de `data-requires-js`, al
+ * revés. El HTML inicial trae los tres grupos completos: sin JS (o si la red de seguridad quita `js`) se ven todos,
+ * con enlaces a cada uno (regla 7 de 04). Con JS, desde el primer pintado solo se ve el panel activo, como lo
+ * dejarán las pestañas al hidratar (que ponen `hidden` en los inactivos y quitan este atributo). Si la app llegó
+ * tarde (`data-js-late`), el contenido ya visible no se vuelve a ocultar y no hay pestañas.
+ */
+.js:not([data-js-late]) [data-tab-inactive] {
+  display: none;
+}
+
+/*
  * Sin JS no hay flechas: los rieles de los carruseles muestran su barra de desplazamiento, para alcanzar con
  * el ratón las tarjetas y diapositivas que no caben (R-5; C-7 de la Fase 4). Con JS la ocultan sus utilidades
  * (`[scrollbar-width:none]`, `[&::-webkit-scrollbar]:hidden`); estas reglas, fuera de las capas, les ganan.

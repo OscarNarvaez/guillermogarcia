@@ -163,6 +163,25 @@ describe('intro · decisión antes del primer pintado', () => {
     expect(has('intro')).toBe(false)
   })
 
+  it('en una subpágina (data-page distinto de inicio) no se muestra ni gasta la de la sesión; en el inicio, sí', () => {
+    for (const page of ['trayectoria', 'gestion']) {
+      html.setAttribute('data-page', page)
+      html.className = 'no-js'
+      boot()
+      expect(has('js'), page).toBe(true)
+      expect(has('intro'), page).toBe(false)
+      expect(sessionStorage.getItem(INTRO_STORAGE_KEY), page).toBeNull()
+    }
+    html.setAttribute('data-page', 'inicio')
+    html.className = 'no-js'
+    try {
+      boot()
+      expect(has('intro')).toBe(true)
+    } finally {
+      html.removeAttribute('data-page')
+    }
+  })
+
   it('sin sessionStorage (lanza al usarlo) se muestra igual, una vez por carga, sin romper nada', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('SecurityError')

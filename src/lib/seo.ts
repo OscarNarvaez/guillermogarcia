@@ -1,9 +1,11 @@
 import { site, type SiteConfig } from '@/config/site'
 import { comoVotar as comoVotarContent } from '@/content/comoVotar'
 import type { MediaImage } from '@/content/media'
+import { pages } from '@/content/pages'
 import { prensa as prensaContent } from '@/content/prensa'
 import { quienSoy, type CarouselSlide } from '@/content/quienSoy'
 import { ui } from '@/content/ui'
+import { PAGE_IDS, pagePath, type PageId } from '@/lib/pages'
 import { palette } from '@/lib/palette'
 import { absoluteUrl, customDomain, siteUrl } from '@/lib/site-url'
 import {
@@ -56,17 +58,35 @@ export function xHandle(profileUrl: string | null): string | null {
   return /^\w{1,15}$/.test(handle) ? `@${handle}` : null
 }
 
-/** Opciones del `<head>` además de site.ts: contenido para el JSON-LD y fecha del build. */
+/**
+ * URL canónica de una página (02-arquitectura, «Páginas»): `siteUrl()` para el inicio y `siteUrl()` + `trayectoria`
+ * (sin `.html`: GitHub Pages sirve `/trayectoria` con `trayectoria.html`) para las subpáginas.
+ */
+export function pageUrl(page: PageId = 'inicio', config: SiteConfig = site): string {
+  return page === 'inicio' ? siteUrl(config) : absoluteUrl(pagePath(page), config)
+}
+
+/** Título y descripción de una página: los de `site.seo` en el inicio y los de `content/pages.ts` en las demás. */
+export function pageMeta(
+  page: PageId = 'inicio',
+  config: SiteConfig = site,
+): { readonly title: string; readonly description: string } {
+  return page === 'inicio' ? config.seo : pages[page]
+}
+
+/** Opciones del `<head>` además de site.ts: página, contenido para el JSON-LD y fecha del build. */
 export type HeadOptions = Partial<Omit<StructuredDataSources, 'config'>>
 
 /**
- * Etiquetas del `<head>` que el prerender inserta en el marcador `<!--app-head-->` de index.html:
+ * Etiquetas del `<head>` que el prerender inserta en el marcador `<!--app-head-->` de cada página:
  * título, descripción, robots, canonical, `hreflang`, sitemap, región, Open Graph (con `og:locale` es_CO),
  * X/Twitter y el JSON-LD (src/lib/structured-data.ts). Equivalen a las de Gustavo (`index.html:5-193`).
+ * Cada página lleva su título, su descripción y su URL (canonical, `hreflang` y `og:url`).
  */
 export function buildHeadTags(config: SiteConfig = site, options: HeadOptions = {}): string {
-  const url = siteUrl(config)
-  const { title, description, locale, image, region } = config.seo
+  const url = pageUrl(options.page, config)
+  const { title, description } = pageMeta(options.page, config)
+  const { locale, image, region } = config.seo
   const imageUrl = absoluteUrl(image.path, config)
   const twitterSite = xHandle(config.social.x)
   const jsonLd = serializeJsonLd(buildStructuredData({ ...options, config }))
@@ -148,9 +168,17 @@ export function pageImageUrls(
   return [...new Set(paths.map((path) => absoluteUrl(path, config)))]
 }
 
+/** Frecuencia y prioridad de cada página en el sitemap: el inicio cambia más y es la principal. */
+const SITEMAP_ENTRY: Record<PageId, { readonly changefreq: string; readonly priority: string }> = {
+  inicio: { changefreq: 'weekly', priority: '1.0' },
+  trayectoria: { changefreq: 'monthly', priority: '0.8' },
+  gestion: { changefreq: 'monthly', priority: '0.8' },
+}
+
 /**
- * sitemap.xml: siempre, con la URL de `siteUrl()` y las imágenes de la página (extensión `image` de Google,
- * como Gustavo). `lastmod` en formato AAAA-MM-DD.
+ * sitemap.xml: siempre, con una `<url>` por página (02, «Páginas»): el inicio (`siteUrl()`) con sus imágenes
+ * (extensión `image` de Google, como Gustavo) y cada subpágina con su URL canónica. Todas con el mismo `lastmod`
+ * (AAAA-MM-DD), que es el `dateModified` del JSON-LD de cada página (D-8).
  */
 export function buildSitemapXml(
   lastmod: string,
@@ -160,21 +188,24 @@ export function buildSitemapXml(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(lastmod)) {
     throw new Error(`lastmod debe tener el formato AAAA-MM-DD: "${lastmod}"`)
   }
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
-    '  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
+  const urls = PAGE_IDS.flatMap((page) => [
     '  <url>',
-    `    <loc>${escapeHtml(siteUrl(config))}</loc>`,
+    `    <loc>${escapeHtml(pageUrl(page, config))}</loc>`,
     `    <lastmod>${lastmod}</lastmod>`,
-    '    <changefreq>weekly</changefreq>',
-    '    <priority>1.0</priority>',
-    ...images.flatMap((image) => [
+    `    <changefreq>${SITEMAP_ENTRY[page].changefreq}</changefreq>`,
+    `    <priority>${SITEMAP_ENTRY[page].priority}</priority>`,
+    ...(page === 'inicio' ? images : []).flatMap((image) => [
       '    <image:image>',
       `      <image:loc>${escapeHtml(image)}</image:loc>`,
       '    </image:image>',
     ]),
     '  </url>',
+  ])
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
+    '  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
+    ...urls,
     '</urlset>',
     '',
   ].join('\n')

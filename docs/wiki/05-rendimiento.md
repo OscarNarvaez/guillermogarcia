@@ -7,7 +7,7 @@ y `pnpm lhci` (en CI y cuando el verificador lo pida).
 
 | Recurso | Límite |
 |---|---|
-| JS inicial (todo lo que carga `index.html` antes de la interacción) | **≤ 150 KB** |
+| JS inicial (todo lo que carga **cada página** antes de la interacción: `index.html`, y `trayectoria.html` y `gestion.html` con el fragmento de su contenido y lo que este importa de forma estática) | **≤ 150 KB** en cada una |
 | Fragmento de Aurora (carga diferida) | **≤ 12 KB** |
 | CSS total | **≤ 25 KB** |
 | Logo del hero `logo-480` (móviles con DPR 1) | **≤ 40 KB** |
@@ -55,9 +55,13 @@ la página con movimiento y sin Aurora montada. Fijar los flags hace que el resu
 reduced-motion (Brave headless lo hacía en la Fase 4 y ya no). Los modos con GPU son **de diagnóstico, no puerta**: en la línea de
 órdenes, `--collect.settings.chromeFlags="--force-prefers-no-reduced-motion"` (con GPU y movimiento: Aurora montada) o
 `--collect.settings.chromeFlags="--force-prefers-reduced-motion"` (con GPU, sin GSAP ni Aurora) **sustituyen** a los flags de la
-configuración. Con Aurora montada solo se exigen LCP y CLS. La configuración mide **solo** `index.html` (`collect.url`): sin
-esa lista, Lighthouse CI descubre también `dist/404.html`, que es `noindex` a propósito (02) y saca 0,54 en SEO; la 404 se comprueba
-con D-7 y D-8 (06), no con estas metas (Fase 6).
+configuración. Con Aurora montada solo se exigen LCP y CLS. La configuración mide las **tres páginas** (`collect.url`:
+`index.html`, `trayectoria.html` y `gestion.html`, desde el 2026-12-15) con las mismas metas, y nada más: sin esa lista,
+Lighthouse CI descubre también `dist/404.html`, que es `noindex` a propósito (02) y saca 0,54 en SEO; la 404 se comprueba
+con D-7 y D-8 (06), no con estas metas (Fase 6). Medido al añadir las subpáginas (Brave, sin GPU, 3 ejecuciones por página,
+con el `<h1>` estático de C-1 del centinela de las páginas; 3 series): 0,99–1/1/1/1 en las dos subpáginas, LCP 0,76–0,80 s
+(el elemento LCP es el `<h1>` en todas las ejecuciones), TBT 0–101 ms y CLS 0–0,0005; el inicio, sin cambios (0,98–0,99/1/1/1,
+LCP 1,44–1,59 s, CLS 0,0018).
 
 Lo que sigue es descriptivo. Son rangos aproximados de pocas series de Lighthouse móvil con Brave, no límites: la variación entre
 series domina y ninguna mediana concreta se reproduce.
@@ -189,7 +193,12 @@ Presupuestos en la tabla de arriba, comprobados por `pnpm size` (D-5) y por `pnp
 7. **Fuentes:** `font-display: swap`. La fuente de títulos se precarga si hace falta, sin provocar CLS. Hoy **no** se precarga
    ninguna: medido en la Fase 5 (Lighthouse móvil, 5 ejecuciones), precargar las dos `woff2` latinas lleva el CLS de 0,0014 a 0
    pero retrasa el LCP ≈ 75 ms (1,51 → 1,58 s), porque compiten con el logo. Tampoco se incrusta el CSS en el HTML (el aviso
-   «render-blocking» de Lighthouse): medido, empeora el FCP (0,76 → 0,87 s) y el LCP (1,51 → 1,70 s).
+   «render-blocking» de Lighthouse): medido, empeora el FCP (0,76 → 0,87 s) y el LCP (1,51 → 1,70 s). **Excepción, las
+   subpáginas:** precargan el woff2 latino de **Montserrat** (no el logo, que no tienen). Su LCP es el `<h1>`, texto estático
+   (Lighthouse, 6 de 6 ejecuciones), y sin la precarga se pinta con la fuente de respaldo y el cambio a Montserrat lo parte en
+   otra línea y desplaza lo de debajo: `gestion.html`, CLS 0,094 sin precarga (por encima de la meta) y 0 con ella, con el mismo
+   LCP (≈ 0,76 s). Precargar también Manrope solo baja el CLS de Trayectoria de 0,0005 a 0, con el mismo LCP: no compensa la
+   descarga de más. Ver 02, «Páginas», y D-7.
 8. Secciones bajo el primer pantallazo: **sin** `content-visibility: auto`. Gustavo lo usaba (`styles.css:434-437`), pero saca del árbol de
    accesibilidad las secciones fuera de pantalla (sus `h2` no aparecen al navegar por encabezados con un lector de pantalla), y en una
    página de este tamaño la ganancia de render no lo compensa (C-5 del centinela de la Fase 3).

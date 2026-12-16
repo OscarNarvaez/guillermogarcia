@@ -2,8 +2,9 @@ import { ExternalLink } from '@/components/ui/ExternalLink'
 import { SocialIcon } from '@/components/ui/icons'
 import { site, type SocialNetwork } from '@/config/site'
 import { footer } from '@/content/footer'
-import { navigation } from '@/content/navigation'
+import { navigationFor } from '@/content/navigation'
 import { ui } from '@/content/ui'
+import type { PageId } from '@/lib/pages'
 import { pendingLinkProps } from '@/lib/pending'
 
 /** Redes en el orden de `ui.socialNetworks` (el de Gustavo), con su enlace o su estado pendiente. */
@@ -38,9 +39,9 @@ export const SOCIAL_LIST_COLUMNS = 'grid-cols-[repeat(auto-fill,minmax(min(100%,
  * (8 px) y el relleno lateral (12 px) van en px, porque no son texto (como las flechas del carrusel): a tamaño
  * normal miden lo mismo que en rem y, con el texto al 200 %, el nombre más largo («Instagram») cabe en los
  * 224 px de 320 px sin salirse de su columna; `wrap-anywhere` solo lo partiría si aun así no cupiera. Su navegación es también la alternativa sin JS al
- * menú móvil (C-3).
+ * menú móvil (C-3). En las subpáginas, la navegación lleva a las secciones del inicio (`./#quien-soy`…).
  */
-export function Footer() {
+export function Footer({ page = 'inicio' }: { page?: PageId }) {
   const networks = socialLinks()
 
   return (
@@ -60,7 +61,7 @@ export function Footer() {
 
         <nav aria-label={ui.footerNav}>
           <ul className="grid content-start gap-2">
-            {navigation.map((link) => (
+            {navigationFor(page).map((link) => (
               <li key={link.href}>
                 <a
                   href={link.href}

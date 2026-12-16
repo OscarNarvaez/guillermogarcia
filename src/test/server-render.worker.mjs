@@ -8,6 +8,7 @@
 // - `test` (por defecto): `import.meta.env.DEV` = true, como el lado de jsdom sin stubs;
 // - `production`: DEV = false, como el prerender real. En el servidor de desarrollo de Vite, DEV depende
 //   de NODE_ENV (no de `mode`), así que la prueba lanza este worker con NODE_ENV=production en su entorno.
+// La página (`workerData.page`, 02 «Páginas») es `inicio` por defecto.
 // Responde con `{ html, globals, env }`; si algo falla, el error llega a la prueba como evento `error`.
 
 import { parentPort, workerData } from 'node:worker_threads'
@@ -31,7 +32,7 @@ try {
   const entry = await server.ssrLoadModule('/src/entry-server.tsx')
   const envProbe = await server.ssrLoadModule('/src/test/env-probe.ts')
   parentPort?.postMessage({
-    html: entry.render(),
+    html: entry.render(workerData?.page ?? 'inicio'),
     // `Reflect.get`: `typeof window` no compila en un archivo con tipos de Node (no declara `window`).
     globals: {
       window: typeof Reflect.get(globalThis, 'window'),

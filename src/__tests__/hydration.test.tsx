@@ -17,9 +17,15 @@ import { Worker } from 'node:worker_threads'
 import { act, StrictMode } from 'react'
 import { hydrateRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { waitFor } from '@testing-library/react'
 import App from '@/App'
+import Gestion from '@/components/pages/Gestion'
+import Trayectoria from '@/components/pages/Trayectoria'
+import { gestion } from '@/content/gestion'
+import { trayectoria } from '@/content/trayectoria'
 import { ui } from '@/content/ui'
 import { DESKTOP_NAV_QUERY, REDUCED_MOTION_QUERY } from '@/hooks/useMediaQuery'
+import type { PageId } from '@/lib/pages'
 import { setMediaQuery } from '@/test/media'
 
 type Mode = 'test' | 'production'
@@ -33,9 +39,9 @@ interface ServerRender {
 /** `process.cwd()` (raíz del repo): en jsdom, `import.meta.url` no es una URL `file:`. */
 const WORKER = resolve(process.cwd(), 'src/test/server-render.worker.mjs')
 
-function renderInServer(mode: Mode): Promise<ServerRender> {
+function renderInServer(mode: Mode, page: PageId = 'inicio'): Promise<ServerRender> {
   const worker = new Worker(WORKER, {
-    workerData: { mode },
+    workerData: { mode, page },
     env: { ...process.env, NODE_ENV: mode === 'production' ? 'production' : 'development' },
   })
   return new Promise<ServerRender>((resolveRender, reject) => {
@@ -128,5 +134,120 @@ describe.each([
       if (scrollY) Object.defineProperty(window, 'scrollY', scrollY)
       else Reflect.deleteProperty(window, 'scrollY')
     }
+  })
+})
+
+// Subpáginas (02, «Páginas»): el mismo contenido que entry-client.tsx hidrata tras su `import()`. En producción, como
+// el prerender. En «Leyes y gestiones», las pestañas aparecen justo después de hidratar (useSyncExternalStore), sin
+// diferencias con el HTML del servidor, que trae los tres grupos como enlaces y secciones.
+describe.each([
+  { page: 'trayectoria' as const, content: <Trayectoria />, h1: trayectoria.header.title },
+  { page: 'gestion' as const, content: <Gestion />, h1: gestion.header.title },
+])('T-12b · hidratación de la subpágina $page (producción)', ({ page, content, h1 }) => {
+  let server: ServerRender
+  let container: HTMLElement | null = null
+  let root: Root | null = null
+
+  beforeAll(async () => {
+    server = await renderInServer('production', page)
+  }, 60_000)
+
+  afterEach(() => {
+    act(() => root?.unmount())
+    container?.remove()
+    root = null
+    container = null
+  })
+
+  it('hydrateRoot sobre el HTML del servidor no dispara onRecoverableError ni console.error', async () => {
+    expect(server.globals).toEqual({ window: 'undefined', document: 'undefined' })
+    expect(server.html).toContain(h1)
+    expect(server.html).not.toContain('intro-volcan')
+    vi.stubEnv('DEV', false)
+    const element = document.createElement('div')
+    element.id = 'root'
+    element.innerHTML = server.html
+    document.body.append(element)
+    container = element
+    const onRecoverableError = vi.fn()
+    const consoleError = vi.spyOn(console, 'error')
+
+    await act(async () => {
+      root = hydrateRoot(
+        element,
+        <StrictMode>
+          <App page={page}>{content}</App>
+        </StrictMode>,
+        { onRecoverableError },
+      )
+    })
+
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(consoleError).not.toHaveBeenCalled()
+    expect(element.querySelectorAll('h1')).toHaveLength(1)
+    if (page === 'gestion') {
+      // El servidor no trae pestañas; tras hidratar, sí (y los paneles inactivos pasan a `hidden`).
+      expect(server.html).not.toContain('role="tab"')
+      expect(element.querySelectorAll('[role="tab"]')).toHaveLength(gestion.groups.length)
+      expect(element.querySelectorAll('[role="tabpanel"][hidden]')).toHaveLength(
+        gestion.groups.length - 1,
+      )
+    }
+  })
+})
+
+// Enlace directo a un grupo (`/gestion#debates`; C-2 del centinela de las páginas): el primer render sigue siendo el del
+// servidor (sin pestañas, «Leyes» como primero) y la pestaña del ancla se abre después, en un efecto.
+describe('T-12b · «Leyes y gestiones» con un ancla de grupo en la URL (producción)', () => {
+  let server: ServerRender
+  let container: HTMLElement | null = null
+  let root: Root | null = null
+
+  beforeAll(async () => {
+    server = await renderInServer('production', 'gestion')
+  }, 60_000)
+
+  afterEach(() => {
+    act(() => root?.unmount())
+    container?.remove()
+    root = null
+    container = null
+    window.history.replaceState(null, '', window.location.pathname)
+    delete (Element.prototype as Partial<Element>).scrollIntoView
+  })
+
+  it('hidrata sin diferencias y, después, abre la pestaña de #debates', async () => {
+    window.history.replaceState(null, '', '#debates')
+    // jsdom no implementa scrollIntoView (la pestaña del ancla se lleva a la vista en el fotograma siguiente).
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    vi.stubEnv('DEV', false)
+    const element = document.createElement('div')
+    element.id = 'root'
+    element.innerHTML = server.html
+    document.body.append(element)
+    container = element
+    const onRecoverableError = vi.fn()
+    const consoleError = vi.spyOn(console, 'error')
+
+    await act(async () => {
+      root = hydrateRoot(
+        element,
+        <StrictMode>
+          <App page="gestion">
+            <Gestion />
+          </App>
+        </StrictMode>,
+        { onRecoverableError },
+      )
+    })
+
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(consoleError).not.toHaveBeenCalled()
+    const selected = element.querySelector('[role="tab"][aria-selected="true"]')
+    expect(selected?.getAttribute('aria-controls')).toBe('debates')
+    expect(element.querySelector<HTMLElement>('#debates')?.hidden).toBe(false)
+    expect(element.querySelector<HTMLElement>('#leyes')?.hidden).toBe(true)
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled())
   })
 })

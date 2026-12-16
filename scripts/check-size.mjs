@@ -1,8 +1,14 @@
 // Comprobaciones sobre el build (docs/wiki/06-invariantes.md): D-5, D-7 y D-8. Ejecutar después de
 // `pnpm build`. Termina con código 1 si algo falla.
 //
+// Páginas (02-arquitectura, «Páginas»): dist/index.html (inicio), dist/trayectoria.html y dist/gestion.html. D-7 y
+// D-8 se comprueban en las tres; D-5 mide el JS inicial del inicio y, aparte, el de cada subpágina (el mismo JS
+// inicial más el fragmento de la subpágina, que entry-client.tsx pide con `import()` antes de hidratar).
+//
 // D-5 · Presupuestos de peso de docs/wiki/05-rendimiento.md (I-13):
-// - JS inicial (gzip): scripts de index.html (con `src` y en línea, salvo JSON-LD) + `modulepreload`.
+// - JS inicial (gzip): scripts de index.html (con `src` y en línea, salvo JSON-LD) + `modulepreload`. En cada
+//   subpágina, además, su fragmento (`assets/<Página>-*.js`) y los fragmentos que este importa de forma estática.
+//   Los dos ≤ 150 KB.
 // - CSS total (gzip): todos los .css de dist/.
 // - Fragmento de Aurora (gzip): chunks .js cuyo nombre contiene "Aurora"; si no hay, "n.a." (solo si
 //   ningún archivo de src/ la importa: ver D-8).
@@ -26,20 +32,24 @@
 //   archivo de dist/video/ es un error.
 // 1 KB = 1000 B (más estricto que 1024).
 //
-// D-7 · Capa de la intro (scripts/intro-layer.mjs): una sola, con la clase `intro-layer` (que el CSS oculta salvo
-// con la clase `intro` en <html>: sin JS no se ve), sin contenido (solo pósters decorativos, el video SIN fuente y
-// con preload="none", y el botón «Saltar») y con la regla `.intro-layer{display:none}` en el CSS publicado.
+// D-7 · Capa de la intro (scripts/intro-layer.mjs): en el inicio, una sola, con la clase `intro-layer` (que el CSS
+// oculta salvo con la clase `intro` en <html>: sin JS no se ve), sin contenido (solo pósters decorativos, el video
+// SIN fuente y con preload="none", y el botón «Saltar») y con la regla `.intro-layer{display:none}` en el CSS
+// publicado. Las subpáginas no la llevan (ni la precarga del logo del hero); en su lugar precargan la fuente de
+// títulos: una sola precarga `as="font"`, `type="font/woff2"` y `crossorigin`, del woff2 latino de Montserrat, que
+// existe en dist/ y es el mismo que pide el CSS publicado (si no coincidiera, sería una descarga doble).
 //
 // D-7 · Contenido visible sin JS y sin embeds (regla 7 de 04-animaciones, regla 5 de 05-rendimiento):
 // dist/index.html no contiene las clases `invisible` ni `opacity-0` (con o sin variantes, p. ej.
-// `md:opacity-0`), ni `visibility: hidden`, ni `opacity: 0`, ni `<iframe`. Hay dos estados ocultos
-// permitidos: el atributo `data-anim-pending` (contenido que espera su entrada, oculto solo CON la clase `js`)
-// y el atributo `data-requires-js` (controles que solo funcionan con JS, ocultos solo SIN la clase `js`). Un
+// `md:opacity-0`), ni `visibility: hidden`, ni `opacity: 0`, ni `<iframe` (lo mismo en cada subpágina). Los estados
+// ocultos permitidos son atributos: `data-anim-pending` (contenido que espera su entrada, oculto solo CON la clase
+// `js`), `data-tab-inactive` (paneles inactivos de las pestañas de Leyes y gestiones, con la misma regla) y
+// `data-requires-js` (controles que solo funcionan con JS, ocultos solo SIN la clase `js`). Un
 // elemento `data-requires-js` no puede contener contenido: ni texto visible ni etiquetas como `<h3>`, `<p>`,
 // `<img>` o `<a>` (scripts/js-only-controls.mjs, C-5 del centinela de la Fase 4).
 //
-// D-8 · Build utilizable (I-12, I-17, `base` de 02-arquitectura, I-13): dist/index.html está
-// prerenderizado (`#root` contiene elementos y no quedan marcadores), tiene exactamente un `<h1>`, ningún
+// D-8 · Build utilizable (I-12, I-17, `base` de 02-arquitectura, I-13): cada página está prerenderizada (`#root`
+// contiene elementos y no quedan marcadores), lleva su `data-page` en <html>, tiene exactamente un `<h1>`, ningún
 // `src`/`href`/`srcset`/`imagesrcset`/`poster` empieza por `/` (rompería GitHub Pages bajo
 // `/guillermogarcia/`) y, si algún archivo de src/ fuera de components/reactbits/ (y fuera de las pruebas,
 // que no van al bundle) importa Aurora, el fragmento de Aurora existe y se mide. Las importaciones se
@@ -50,7 +60,8 @@
 // parseable, `@context` de schema.org, nodos Organization/WebSite/WebPage/Person con `@id` únicos que empiezan
 // por la URL canónica + `#` + un fragmento de minúsculas, dígitos y guiones, referencias `@id` existentes, URL
 // absolutas, sin `null` y `WebPage.dateModified` (scripts/json-ld.mjs); y ese `dateModified` es el mismo que el
-// `lastmod` de dist/sitemap.xml (02, «Build y prerender»).
+// `lastmod` de la URL de la página en dist/sitemap.xml (02, «Build y prerender»). El sitemap lista exactamente las
+// URL canónicas de las tres páginas.
 //
 // D-7 y D-8 · dist/404.html (C-11 del centinela de la Fase 6): existe; es autónoma (sin `<script>`, `<link>`,
 // `<img>`, `<iframe>` ni ninguna otra URL que la del enlace al inicio, que es absoluta e igual a la URL
@@ -136,6 +147,16 @@ const INTRO_POSTER_MAX_AREA = 192 * 108
 /** Duración máxima del video: entra en el tope de 6,2 s desde el primer pintado (INTRO_MAX_VISIBLE_MS; 03 y 04). */
 const INTRO_MAX_SECONDS = 3.4
 
+/**
+ * Páginas del build (src/lib/pages.ts): archivo, valor de `data-page` y nombre del fragmento de la subpágina (el
+ * del componente de src/components/pages/, que Vite usa para nombrar el chunk de su `import()`).
+ */
+const PAGES = [
+  { file: 'index.html', page: 'inicio', chunk: null },
+  { file: 'trayectoria.html', page: 'trayectoria', chunk: 'Trayectoria' },
+  { file: 'gestion.html', page: 'gestion', chunk: 'Gestion' },
+]
+
 /** Marcadores de index.html que prerender.mjs sustituye. */
 const MARKERS = ['<!--app-head-->', '<!--app-html-->']
 
@@ -198,19 +219,23 @@ function markupOnly(html) {
 }
 
 /**
- * Ruta en dist/ de una URL local de index.html (`./assets/x.js`, `assets/x.js` o `/assets/x.js`).
- * @param {string} url
+ * Ruta en dist/ de una URL local de una página (`./assets/x.js`, `assets/x.js` o `/assets/x.js`).
+ * @param {string} url @param {string} file Nombre del HTML (para los errores).
  */
-function localPath(url) {
+function localPath(url, file) {
   if (/^(?:[a-z]+:)?\/\//i.test(url)) {
-    errors.push(`index.html carga un script de terceros: ${url}`)
+    errors.push(`${file} carga un script de terceros: ${url}`)
     return null
   }
   return path.join(DIST, url.replace(/^\.?\//, '').split(/[?#]/)[0] ?? '')
 }
 
-/** @param {string} html Contenido de dist/index.html. */
-async function checkInitialJs(html) {
+/**
+ * Archivos JS que carga un HTML antes de la interacción (scripts con `src` y `modulepreload`) y bytes gzip del JS en
+ * línea (salvo JSON-LD).
+ * @param {string} html @param {string} file Nombre del HTML (para los errores).
+ */
+function initialJsOf(html, file) {
   /** @type {Set<string>} */
   const files = new Set()
   let inlineBytes = 0
@@ -220,8 +245,8 @@ async function checkInitialJs(html) {
     const src = attr(openTag, 'src')
     const type = attr(openTag, 'type')
     if (src) {
-      const file = localPath(src)
-      if (file) files.add(file)
+      const local = localPath(src, file)
+      if (local) files.add(local)
     } else if (type !== 'application/ld+json' && (match[2] ?? '').trim()) {
       inlineBytes += gzipSize(match[2] ?? '')
     }
@@ -229,20 +254,90 @@ async function checkInitialJs(html) {
   for (const [tag] of markupOnly(html).matchAll(/<link\b[^>]*>/gi)) {
     if (attr(tag, 'rel')?.toLowerCase() !== 'modulepreload') continue
     const href = attr(tag, 'href')
-    const file = href ? localPath(href) : null
-    if (file) files.add(file)
+    const local = href ? localPath(href, file) : null
+    if (local) files.add(local)
   }
+  return { files, inlineBytes }
+}
 
-  let total = inlineBytes
-  for (const file of files) {
+/**
+ * Un chunk y los que importa de forma estática (`from"./x.js"`, `import"./x.js"`), recursivamente. Los `import()`
+ * dinámicos no cuentan: se piden después.
+ * @param {string} chunk Ruta absoluta del chunk.
+ * @returns {Promise<Set<string>>}
+ */
+async function staticGraph(chunk) {
+  /** @type {Set<string>} */
+  const seen = new Set()
+  const pending = [chunk]
+  while (pending.length > 0) {
+    const current = /** @type {string} */ (pending.pop())
+    if (seen.has(current)) continue
+    seen.add(current)
+    let code
     try {
-      total += gzipSize(await readFile(file))
+      code = await readFile(current, 'utf8')
     } catch {
-      errors.push(`index.html referencia un JS que no existe: ${path.relative(DIST, file)}`)
+      errors.push(`falta el JS ${path.relative(DIST, current)}`)
+      continue
+    }
+    for (const match of code.matchAll(/\b(?:from|import)\s*["'](\.\.?\/[^"']+\.js)["']/g)) {
+      pending.push(path.resolve(path.dirname(current), match[1] ?? ''))
     }
   }
-  const detail = `${files.size} archivo(s)${inlineBytes ? ' + en línea' : ''}`
-  addSize(`JS inicial (gzip, ${detail})`, total, LIMITS.initialJs)
+  return seen
+}
+
+/** @param {Set<string>} files @param {number} inlineBytes @param {string} file */
+async function gzipTotal(files, inlineBytes, file) {
+  let total = inlineBytes
+  for (const js of files) {
+    try {
+      total += gzipSize(await readFile(js))
+    } catch {
+      errors.push(`${file} referencia un JS que no existe: ${path.relative(DIST, js)}`)
+    }
+  }
+  return total
+}
+
+/**
+ * D-5: JS inicial de cada página. El inicio, lo que carga index.html; cada subpágina, eso mismo más su fragmento y
+ * los que este importa de forma estática.
+ * @param {{ file: string, chunk: string | null, html: string }[]} pages @param {string[]} files
+ */
+async function checkInitialJs(pages, files) {
+  for (const { file, chunk, html } of pages) {
+    const { files: scripts, inlineBytes } = initialJsOf(html, file)
+    if (chunk === null) {
+      const detail = `${scripts.size} archivo(s)${inlineBytes ? ' + en línea' : ''}`
+      addSize(
+        `JS inicial (gzip, ${detail})`,
+        await gzipTotal(scripts, inlineBytes, file),
+        LIMITS.initialJs,
+      )
+      continue
+    }
+    const pattern = new RegExp(`^assets/${chunk}-[\\w-]+\\.js$`)
+    const found = files.filter((name) => pattern.test(name))
+    if (found.length !== 1) {
+      rows.push({
+        label: `JS de ${file} (fragmento ${chunk}-*.js)`,
+        value: `${found.length} fragmentos`,
+        limit: `≤ ${kb(LIMITS.initialJs)}`,
+        ok: false,
+      })
+      continue
+    }
+    const pageChunk = path.join(DIST, /** @type {string} */ (found[0]))
+    const extra = [...(await staticGraph(pageChunk))].filter((js) => !scripts.has(js))
+    const all = new Set([...scripts, ...extra])
+    addSize(
+      `JS de ${file} (gzip; inicial + ${extra.length} del fragmento ${path.basename(pageChunk)})`,
+      await gzipTotal(all, inlineBytes, file),
+      LIMITS.initialJs,
+    )
+  }
 }
 
 /** @param {string[]} files */
@@ -616,29 +711,61 @@ async function checkViteConfig() {
 }
 
 /**
- * D-8: el build es la página prerenderizada y funciona bajo un subdirectorio.
- * @param {string} html Contenido de dist/index.html.
- * @param {string | null} sitemapXml Contenido de dist/sitemap.xml (`null` si no existe).
+ * URL de las `<url><loc>` del sitemap, con su `lastmod`.
+ * @param {string | null} sitemapXml
+ * @returns {Map<string, string | null>}
  */
-function checkStructure(html, sitemapXml) {
+function sitemapEntries(sitemapXml) {
+  /** @type {Map<string, string | null>} */
+  const entries = new Map()
+  for (const [, block = ''] of (sitemapXml ?? '').matchAll(/<url>([\s\S]*?)<\/url>/g)) {
+    const loc = /<loc>([^<]+)<\/loc>/.exec(block)?.[1]
+    if (loc) entries.set(loc, /<lastmod>([^<]+)<\/lastmod>/.exec(block)?.[1] ?? null)
+  }
+  return entries
+}
+
+/**
+ * URL canónica de un HTML, o `null`.
+ * @param {string} html
+ */
+function canonicalOf(html) {
+  return attr(
+    /<link\b[^>]*\srel\s*=\s*["']?canonical["']?[^>]*>/i.exec(markupOnly(html))?.[0] ?? '',
+    'href',
+  )
+}
+
+/**
+ * D-8: una página del build está prerenderizada y funciona bajo un subdirectorio.
+ * @param {{ file: string, page: string, html: string }} entry
+ * @param {Map<string, string | null>} sitemap URL del sitemap con su `lastmod`.
+ * @param {string | null} siteUrl URL canónica del inicio (la del sitio).
+ */
+function checkStructure({ file, page, html }, sitemap, siteUrl) {
   const markup = markupOnly(html)
+  /** @param {string} label @param {boolean} ok @param {string} detail */
+  const push = (label, ok, detail) => structure.push({ label: `${file}: ${label}`, ok, detail })
 
   const root = /<div\b[^>]*\sid\s*=\s*["']?root["']?[^>]*>\s*<([a-z][a-z0-9-]*)/i.exec(markup)
-  structure.push({
-    label: '`#root` prerenderizado',
-    ok: root !== null,
-    detail: root ? `empieza por <${root[1]}>` : 'vacío o sin elementos',
-  })
+  push(
+    '`#root` prerenderizado',
+    root !== null,
+    root ? `empieza por <${root[1]}>` : 'vacío o sin elementos',
+  )
+
+  const dataPage = attr(/<html\b[^>]*>/i.exec(markup)?.[0] ?? '', 'data-page')
+  push('`data-page`', dataPage === page, dataPage ?? 'sin atributo')
 
   const leftovers = MARKERS.filter((marker) => html.includes(marker))
-  structure.push({
-    label: 'Marcadores sustituidos',
-    ok: leftovers.length === 0,
-    detail: leftovers.length === 0 ? 'sí' : `quedan ${leftovers.join(', ')}`,
-  })
+  push(
+    'Marcadores sustituidos',
+    leftovers.length === 0,
+    leftovers.length === 0 ? 'sí' : `quedan ${leftovers.join(', ')}`,
+  )
 
   const h1 = [...markup.matchAll(/<h1\b/gi)].length
-  structure.push({ label: 'Exactamente un `<h1>`', ok: h1 === 1, detail: `${h1} <h1>` })
+  push('Exactamente un `<h1>`', h1 === 1, `${h1} <h1>`)
 
   /** @type {string[]} */
   const rootRelative = []
@@ -650,34 +777,85 @@ function checkStructure(html, sitemapXml) {
       for (const url of urlsOf(name, value)) if (url.startsWith('/')) rootRelative.push(url)
     }
   }
-  structure.push({
-    label: 'URLs relativas',
-    ok: rootRelative.length === 0,
-    detail: rootRelative.length === 0 ? 'ninguna empieza por /' : rootRelative.join(', '),
-  })
+  push(
+    'URLs relativas',
+    rootRelative.length === 0,
+    rootRelative.length === 0 ? 'ninguna empieza por /' : rootRelative.join(', '),
+  )
 
-  const jsonLd = jsonLdProblems(html)
-  structure.push({
-    label: 'JSON-LD válido',
-    ok: jsonLd.problems.length === 0,
-    detail:
-      jsonLd.problems.length === 0
-        ? `${jsonLd.nodes} nodos (${jsonLd.types.join(', ')})`
-        : jsonLd.problems.join('; '),
-  })
+  const jsonLd = jsonLdProblems(html, siteUrl === null ? {} : { siteUrl })
+  push(
+    'JSON-LD válido',
+    jsonLd.problems.length === 0,
+    jsonLd.problems.length === 0
+      ? `${jsonLd.nodes} nodos (${jsonLd.types.join(', ')})`
+      : jsonLd.problems.join('; '),
+  )
 
-  // 02: el `lastmod` del sitemap y el `dateModified` del JSON-LD son la misma fecha (build-date.mjs).
-  const lastmod =
-    sitemapXml === null ? null : (/<lastmod>([^<]+)<\/lastmod>/.exec(sitemapXml)?.[1] ?? null)
+  // 02: el `lastmod` de la URL de la página en el sitemap y el `dateModified` de su JSON-LD son la misma fecha.
+  const canonical = canonicalOf(html)
+  const lastmod = canonical === null ? null : (sitemap.get(canonical) ?? null)
   const modified = jsonLdDateModified(html)
+  push(
+    '`lastmod` = `dateModified`',
+    lastmod !== null && lastmod === modified,
+    lastmod !== null && lastmod === modified
+      ? lastmod
+      : `sitemap ${lastmod ?? `sin ${canonical ?? 'canonical'}`} ≠ JSON-LD ${modified ?? 'sin dateModified'}`,
+  )
+}
+
+/**
+ * D-8: el sitemap lista exactamente las URL canónicas de las páginas, una vez cada una.
+ * @param {string[]} canonicals @param {string | null} sitemapXml
+ */
+function checkSitemap(canonicals, sitemapXml) {
+  const locs = [...(sitemapXml ?? '').matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
+  const same = locs.length === canonicals.length && canonicals.every((url) => locs.includes(url))
   structure.push({
-    label: '`lastmod` = `dateModified`',
-    ok: lastmod !== null && lastmod === modified,
-    detail:
-      lastmod !== null && lastmod === modified
-        ? lastmod
-        : `sitemap ${lastmod ?? 'sin lastmod'} ≠ JSON-LD ${modified ?? 'sin dateModified'}`,
+    label: 'Sitemap: una URL por página',
+    ok: same,
+    detail: same
+      ? `${locs.length} URL`
+      : `sitemap [${locs.join(', ')}] ≠ [${canonicals.join(', ')}]`,
   })
+}
+
+/**
+ * D-7: una subpágina no lleva la capa de la intro ni la precarga del logo del hero (solo son del inicio), y precarga
+ * la fuente de títulos (ver la cabecera).
+ * @param {string} file @param {string} html @param {string[]} files Archivos de dist/.
+ * @param {string} css CSS publicado (todos los archivos).
+ * @returns {Check[]}
+ */
+function checkSubpageExtras(file, html, files, css) {
+  const markup = markupOnly(html)
+  const layers = [...markup.matchAll(/<[a-z][\w-]*\b[^>]*\sdata-intro(?![\w-])[^>]*>/gi)].length
+  const preloadTags = [...markup.matchAll(/<link\b[^>]*\srel\s*=\s*["']?preload["']?[^>]*>/gi)].map(
+    ([tag]) => tag,
+  )
+  const preloads = preloadTags.filter((tag) => attr(tag, 'as') === 'image').length
+  const fonts = preloadTags.filter((tag) => attr(tag, 'as') === 'font')
+  const [font] = fonts
+  const href = font ? (attr(font, 'href') ?? '') : ''
+  const name = path.posix.basename(href)
+  const fontOk =
+    fonts.length === 1 &&
+    font !== undefined &&
+    /\scrossorigin(?=[\s=/>])/i.test(font) &&
+    attr(font, 'type') === 'font/woff2' &&
+    /^\.?\/?assets\/montserrat-latin-wght-normal-[\w-]+\.woff2$/.test(href) &&
+    files.includes(`assets/${name}`) &&
+    css.includes(name)
+  return [
+    { label: `${file}: sin intro`, ok: layers === 0, detail: occurrences(layers) },
+    { label: `${file}: sin precarga del logo`, ok: preloads === 0, detail: occurrences(preloads) },
+    {
+      label: `${file}: precarga de Montserrat`,
+      ok: fontOk,
+      detail: fonts.length === 1 ? name || 'sin href' : occurrences(fonts.length),
+    },
+  ]
 }
 
 /**
@@ -693,10 +871,7 @@ function checkNotFoundPage(page, html) {
     return checks
   }
   const markup = markupOnly(page)
-  const canonical = attr(
-    /<link\b[^>]*\srel\s*=\s*["']?canonical["']?[^>]*>/i.exec(markupOnly(html))?.[0] ?? '',
-    'href',
-  )
+  const canonical = canonicalOf(html)
   /** @type {string[]} */
   const urls = []
   for (const [tag] of markup.matchAll(/<[a-z][a-z0-9-]*\b[^>]*>/gi)) {
@@ -736,16 +911,20 @@ function checkNotFoundPage(page, html) {
   return checks
 }
 
-let html = ''
-try {
-  html = await readFile(path.join(DIST, 'index.html'), 'utf8')
-} catch {
-  console.error('No existe dist/index.html: ejecuta `pnpm build` antes de `pnpm size`.')
-  process.exit(1)
+/** @type {{ file: string, page: string, chunk: string | null, html: string }[]} */
+const pages = []
+for (const entry of PAGES) {
+  try {
+    pages.push({ ...entry, html: await readFile(path.join(DIST, entry.file), 'utf8') })
+  } catch {
+    console.error(`No existe dist/${entry.file}: ejecuta \`pnpm build\` antes de \`pnpm size\`.`)
+    process.exit(1)
+  }
 }
+const html = /** @type {string} */ (pages[0]?.html)
 
 const files = await listFiles(DIST)
-await checkInitialJs(html)
+await checkInitialJs(pages, files)
 await checkCss(files)
 await checkAurora(files)
 await checkLicenses(files)
@@ -754,15 +933,33 @@ await checkMonogram(files)
 await checkOtherImages(files)
 checkFonts(files)
 await checkIntroVideo(files)
-const visibility = [...checkInitialVisibility(html), ...(await checkIntroLayer(html, files))]
+let publishedCss = ''
+for (const file of files.filter((name) => name.endsWith('.css'))) {
+  publishedCss += await readFile(path.join(DIST, file), 'utf8')
+}
+const visibility = [
+  ...pages.flatMap(({ file, html: page }) =>
+    checkInitialVisibility(page).map((check) => ({ ...check, label: `${file}: ${check.label}` })),
+  ),
+  ...(await checkIntroLayer(html, files)),
+  ...pages
+    .filter(({ chunk }) => chunk !== null)
+    .flatMap(({ file, html: page }) => checkSubpageExtras(file, page, files, publishedCss)),
+]
 /** @type {string | null} */
 let sitemapXml = null
 try {
   sitemapXml = await readFile(path.join(DIST, 'sitemap.xml'), 'utf8')
 } catch {
-  // Sin sitemap.xml: la fila de `lastmod` falla.
+  // Sin sitemap.xml: las filas de `lastmod` y del sitemap fallan.
 }
-checkStructure(html, sitemapXml)
+const sitemap = sitemapEntries(sitemapXml)
+const homeCanonical = canonicalOf(html)
+for (const page of pages) checkStructure(page, sitemap, homeCanonical)
+checkSitemap(
+  pages.map(({ html: page }) => canonicalOf(page) ?? ''),
+  sitemapXml,
+)
 await checkViteConfig()
 /** @type {string | null} */
 let notFoundHtml = null
@@ -792,12 +989,12 @@ function printChecks(title, checks) {
   console.log(`\n${title}\n`)
   for (const check of checks) {
     console.log(
-      `${check.label.padEnd(26)}${check.detail.padStart(26)}  ${check.ok ? 'OK' : 'FALLA'}`,
+      `${check.label.padEnd(44)}${check.detail.padStart(26)}  ${check.ok ? 'OK' : 'FALLA'}`,
     )
   }
 }
-printChecks('D-7 · dist/index.html visible sin JS y sin iframes', visibility)
-printChecks('D-8 · dist/index.html prerenderizado y válido bajo un subdirectorio', structure)
+printChecks('D-7 · páginas visibles sin JS y sin iframes', visibility)
+printChecks('D-8 · páginas prerenderizadas y válidas bajo un subdirectorio', structure)
 printChecks('D-7 y D-8 · dist/404.html autónoma', notFound)
 
 const failed = rows.filter((row) => !row.ok)
@@ -807,8 +1004,7 @@ const missing404 = notFound.filter((check) => !check.ok)
 if (failed.length || hidden.length || broken.length || missing404.length || errors.length) {
   console.error('')
   for (const row of failed) console.error(`✘ D-5 ${row.label}: ${row.value} (límite ${row.limit})`)
-  for (const check of hidden)
-    console.error(`✘ D-7 ${check.label}: ${check.detail} en dist/index.html`)
+  for (const check of hidden) console.error(`✘ D-7 ${check.label}: ${check.detail}`)
   for (const check of broken) console.error(`✘ D-8 ${check.label}: ${check.detail}`)
   for (const check of missing404) console.error(`✘ D-7/D-8 ${check.label}: ${check.detail}`)
   for (const error of errors) console.error(`✘ ${error}`)

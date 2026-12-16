@@ -10,9 +10,9 @@
         var root = document.documentElement
         if (!root.hasAttribute('data-hydrated')) root.classList.remove('js')
       }, 4000)
-      // Intro del volcán (src/lib/intro.ts; 03, «Pantalla de carga»): se decide antes del primer pintado. Una vez
-      // por sesión, sin reduced-motion, sin saveData (la misma lectura que src/lib/save-data.ts), sin ancla en la
-      // URL y con la pestaña visible. Si el primer fotograma llega pasados 2,5 s (red lenta), no se muestra. Red de
+      // Intro del volcán (src/lib/intro.ts; 03, «Pantalla de carga»): se decide antes del primer pintado. Solo en
+      // la página de inicio (data-page; las subpáginas no la tienen), una vez por sesión, sin reduced-motion, sin
+      // saveData (la misma lectura que src/lib/save-data.ts), sin ancla en la URL y con la pestaña visible. Si el primer fotograma llega pasados 2,5 s (red lenta), no se muestra. Red de
       // seguridad, aunque la app no hidrate, con plazos desde el primer pintado (la entrada `paint` de Paint Timing;
       // sin Paint Timing, el primer fotograma; si la entrada no llega en 1 s, ese momento): termina si a 2,5 s el
       // video no se reproduce, siempre a 6,2 s, y con cualquier tecla, clic, rueda, gesto o desplazamiento. Las
@@ -20,7 +20,9 @@
       ;(function () {
         var root = document.documentElement
         var connection = navigator.connection
+        var page = root.getAttribute('data-page')
         if (
+          (page && page !== 'inicio') ||
           location.hash ||
           document.visibilityState === 'hidden' ||
           !window.matchMedia ||

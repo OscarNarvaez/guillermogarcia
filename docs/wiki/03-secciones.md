@@ -1,10 +1,11 @@
 # 03 · Secciones
 
-Orden fijo de la página (una sola página, navegación por anclas):
+Orden fijo de la página de inicio (navegación por anclas). Desde el 2026-12-15 hay además dos subpáginas, **Trayectoria** y
+**Leyes y gestiones**, a las que se llega con los botones de «Quién soy» (ver «Páginas Trayectoria y Gestión», al final):
 
 | # | Sección | Componente | Ancla | Fondo |
 |---|---|---|---|---|
-| — | Pantalla de carga (intro del volcán), una vez por sesión | `layout/VolcanoIntro` | — | Video a pantalla completa sobre `ggr-950` (ver «Pantalla de carga») |
+| — | Pantalla de carga (intro del volcán), una vez por sesión y solo en el inicio | `layout/VolcanoIntro` | — | Video a pantalla completa sobre `ggr-950` (ver «Pantalla de carga») |
 | — | Enlace "Saltar al contenido" | `layout/SkipLink` | apunta a `#contenido-principal` (el `<main>`), como Gustavo (`index.html:197, 222`) | — |
 | 0 | Navbar fija | `layout/Navbar` | — | Claro translúcido (`cream/85` + blur) |
 | 1 | Hero | `sections/Hero` | `#inicio` | Claro + Aurora clara |
@@ -36,6 +37,7 @@ debajo de la navbar fija (WCAG 2.4.11). Las secciones no llevan `scroll-margin-t
 | WhatsApp flotante con etiqueta "CONTACTANOS" flotando en bucle (`styles.css:1203-1233`) | Igual, con la etiqueta "CONTÁCTANOS" (con tilde, ortografía correcta), que entra una sola vez sin flotar en bucle |
 | (No existe en Gustavo) | **Pantalla de carga del volcán** (intro), decisión del cliente del 2026-12-14 (Fase 7). Ver «Pantalla de carga (intro del volcán)» |
 | Página de voluntarios | **Fuera de la v1** |
+| (No existe en Gustavo) | **Páginas Trayectoria y Leyes y gestiones** (`/trayectoria`, `/gestion`), con el contenido del cliente del 2026-12-15 (Word e infografía), a las que se llega desde «Quién soy». Ver «Páginas Trayectoria y Gestión» |
 | SEO: meta, OG, Twitter, JSON-LD (`Organization`, `WebSite`, `WebPage`, `Person`, `ItemList` de prensa y `VideoObject`), sitemap, robots, CNAME (`index.html:5-193`) | Igual, generado desde `site.ts` y `content/` (ver 02, «SEO y datos estructurados»). `ItemList` y `VideoObject` solo para las notas y los videos que existan (y el video de «¿Cómo votar?» solo con `uploadDate`); `Person` sin foto mientras no haya una real. Diferencias conscientes: `Person.affiliation` en vez de `worksFor`, `embedUrl` de `youtube-nocookie.com`, sin `Host:` en `robots.txt` ni meta `googlebot` |
 
 ## Comportamiento detallado
@@ -128,6 +130,9 @@ pantalla debajo de él, la lava la cubre y la capa se desvanece hacia la página
   (`wrap-break-word` y `hyphens-auto`). (O-1 de la verificación de la Fase 6; C-7 y C-8 del centinela de la Fase 7.)
 - **Sin JS**, la hamburguesa no se muestra (`data-requires-js`, C-3): el overlay solo existe con React y no haría nada. La
   navegación sigue al alcance en el **footer**, que repite los mismos enlaces (y el contenido entero sigue visible).
+- **En las subpáginas** los enlaces son los mismos, a las secciones del inicio (`./#quien-soy`…, también en el menú móvil y en
+  el footer), y el monograma es un enlace a la página de inicio (`aria-label` «Guillermo García Realpe: Ir a la página de
+  inicio») en vez de subir al principio.
 
 ### Carrusel "Quién soy"
 - Imágenes 16:9 (marcadores hasta tener fotos).
@@ -144,6 +149,10 @@ pantalla debajo de él, la lava la cubre y la capa se desvanece hacia la página
   al riel) o tras 1 s quieto sin llegar (`SCROLL_STALL_MS`, respaldo también sin `scrollend`). Así nunca vuelve atrás ni anuncia
   la diapositiva equivocada (C-1 del centinela de la Fase 6). Igual en la Sala de prensa.
 - `aria-roledescription="carrusel"` en el contenedor y `aria-roledescription="diapositiva"` en cada slide, con su etiqueta "N de M".
+- **Botones a las subpáginas** (2026-12-15): debajo del resumen, dos enlaces en píldora, «Conoce su trayectoria →»
+  (`./trayectoria`) y «Leyes y gestiones →» (`./gestion`): borde `gold` y texto blanco; en hover, fondo `gold` y texto
+  `ggr-950`. Entran con AnimatedContent (`Reveal`) tras el resumen. Es lo único del contenido nuevo que aparece en el inicio: el
+  resumen de «Quién soy» sigue siendo el de la v1 (Lorem) hasta que el cliente lo cambie.
 
 ### Propuestas
 - 6 tarjetas: icono SVG en línea, título y texto breve. Rejilla de 1 columna en móvil, 2 en tablet y 3 en escritorio.
@@ -191,8 +200,8 @@ pantalla debajo de él, la lava la cubre y la capa se desvanece hacia la página
   (`1.1fr 1fr 1.4fr`, como su `.footer-inner`) si hay alguna red publicada, y 2 si no hay ninguna (no se reserva una columna
   vacía); por debajo, una columna. Crédito «Diseñado por: ZOKY» debajo.
 - **Redes** (`site.social`, orden de `ui.socialNetworks`): Facebook, X, TikTok, Instagram, **Threads**, YouTube y Linktree.
-  Solo se publican las que tienen perfil (I-14; en desarrollo, las `null` se ven como «Pendiente»): hoy **Facebook, TikTok,
-  Instagram y Threads**. Cada una es un enlace externo (`target="_blank"`, `rel="noopener noreferrer"`, I-5) con glifo SVG
+  Solo se publican las que tienen perfil (I-14; en desarrollo, las `null` se ven como «Pendiente»): hoy **Facebook, X, TikTok,
+  Instagram y Threads** (X desde el 2026-12-15: `https://x.com/GGarciaRealpe`). Cada una es un enlace externo (`target="_blank"`, `rel="noopener noreferrer"`, I-5) con glifo SVG
   `currentColor` decorativo y el nombre visible; su nombre accesible empieza por él: «Threads de Guillermo García Realpe (se
   abre en una pestaña nueva)» (WCAG 2.5.3). Glifo y texto blancos; en hover y en foco, borde y glifo `gold` (01), y anillo
   `gold`.
@@ -203,3 +212,51 @@ pantalla debajo de él, la lava la cubre y la capa se desvanece hacia la página
   (`wrap-anywhere` solo como último recurso). Comprobado en el navegador a 320, 375 y 1440 px y al 200 %.
 - **Glifo de Threads:** el trazado oficial de Simple Icons (CC0), citado en `icons.tsx`; como ocupa todo su lienzo de 24×24,
   se dibuja con `viewBox` `-2 -2 28 28` para que pese lo mismo que los de Gustavo.
+
+### Páginas Trayectoria y Gestión
+
+Contenido del cliente (Word e infografía, 2026-12-15) en dos subpáginas planas (arquitectura en 02, «Páginas»). Diseño
+minimalista con la paleta de 01 y solo las animaciones permitidas (04): SplitText en el rótulo de la cabecera (vía `RevealText`),
+AnimatedContent (vía `Reveal`) y SpotlightCard. Las fotos son marcadores (`PlaceholderMedia`) hasta que haya fotos reales.
+Las dos páginas tienen la misma navbar, footer y WhatsApp que el inicio, **sin** la intro del volcán.
+
+- **Cabecera** (`ui/PageHeader`, fondo `cream`, como el hero): enlace «Volver al inicio» (`./`), un rótulo (entra palabra a
+  palabra con SplitText, una vez y ≤ 0,8 s), el `<h1>` y la raya `gold` de las secciones. El `<h1>` (el único de la página,
+  I-17) es el elemento LCP de la subpágina: **texto estático**, visible desde el primer pintado y sin animación (regla 6 de 04;
+  C-1 del centinela de las páginas). Parte las palabras que no caben (`wrap-anywhere`): con el texto al 200 % a 320 px,
+  «GUILLERMO» se parte en vez de desbordar.
+- **Trayectoria** (`/trayectoria`, `pages/Trayectoria`; textos en `content/trayectoria.ts`):
+  1. Cabecera: rótulo «Trayectoria», `<h1>` con el nombre, lema «Un nariñense que trabaja por la gente y por la vida» y la frase
+     de presentación.
+  2. **Perfil** (`#perfil`, `ggr-950`): marcador de foto, resumen y una lista de datos (`<dl>`: formación, maestría, origen y
+     partido; rótulos en `gold`).
+  3. **Recorrido** (`#recorrido`, `cream`): línea de tiempo vertical (`ui/Timeline`, una `<ol>` sobre una línea `gold` con un
+     punto por cargo; cada hito entra con AnimatedContent, escalonado de 0,08 s que se reinicia cada 3). Los cargos del Senado
+     (Senador, Vicepresidente del Senado, Comisión Quinta) van **sin fechas ni tiempo verbal** (decisión del cliente); los
+     demás conservan su periodo cuando lo hay.
+  4. **Sus causas** (`#causas`, `ggr-900`): tres SpotlightCard (con la gente, con el ambiente, con los animales), con icono y
+     texto, entrada escalonada. Los textos son los del último párrafo del Word, literales (solo la mayúscula inicial de cada
+     fragmento), con una única excepción por la decisión sobre el Senado y el Congreso (sin tiempo verbal): «pertenece a la
+     bancada animalista del Congreso» pasa a «integrante de la bancada animalista del Congreso» (C-4 del centinela).
+  5. Cierre (`cream`): la frase «Experiencia, trabajo y resultados que se ven y se sienten.», el agradecimiento y los enlaces
+     «Leyes y gestiones →» y «Volver al inicio» (`ui/PageLinks`).
+- **Leyes y gestiones** (`/gestion`, `pages/Gestion`; textos en `content/gestion.ts`):
+  1. Cabecera: rótulo con el nombre, `<h1>` «Leyes y gestiones» y tres cifras: **+60** debates y audiencias públicas (cifra del
+     cliente), **21** leyes e iniciativas y **12** gestiones regionales (calculadas de las listas).
+  2. **Pestañas** (`ui/Tabs`, fondo blanco; patrón APG «Tabs» con activación automática): «Leyes e iniciativas» (21),
+     «Gestiones regionales» (12) y «Debates» (8), cada una con su número. Cada panel tiene su `<h2>` y una lista de ✓ (icono
+     `field`) en una o dos columnas; el de debates añade el destacado de «más de 60» (borde `gold`, fondo `gold/15`). Teclado:
+     Tab entra en la pestaña activa, ←/→ cíclicas, Inicio y Fin (la pestaña elegida recibe el foco y muestra su panel), y Tab
+     lleva al panel. **Sin JS** (o si la app arrancó tarde) no hay pestañas: una lista de enlaces `#leyes`, `#gestiones` y
+     `#debates` y los tres grupos a la vista, uno tras otro (02, «Contenido visible sin JS», `data-tab-inactive`). Con JS, un
+     **enlace directo a un grupo** (`/gestion#debates`) abre su pestaña tras hidratar y la lleva a la vista, y lo mismo si el
+     ancla cambia con la página abierta; el primer render sigue siendo el del servidor (I-12; C-2 del centinela).
+  3. **Su compromiso sigue firme** (`#compromiso`, `ggr-950`): tres pilares en píldoras con icono (con la gente, con el
+     ambiente, con los animales), la frase de cierre en `gold` y los enlaces «Conoce su trayectoria →» y «Volver al inicio».
+- **Datos que no se publican:** los datos de contacto de la oficina del Senado (correo, dirección y teléfono) que trae el
+  Word no se publican, ni en el sitio ni en el repositorio, que es público (decisión del cliente). T-20 lo comprueba con
+  patrones genéricos (cualquier correo, 7 o más dígitos seguidos, «Tel»/«Teléfono», direcciones del tipo «Carrera/Calle» +
+  número, «No.» con dos números y guion, «Of.» + número), sin repetir los datos. Erratas del documento corregidas: «Pontificia»
+  y «océanos».
+- **Texto ampliado y anchos:** revisadas en Brave a 320, 375 y 1440 px y con el texto al 200 % a 320 y 375 px, sin
+  desplazamiento horizontal; los hitos de la línea de tiempo llevan `min-w-0` para que una palabra larga no ensanche la rejilla.

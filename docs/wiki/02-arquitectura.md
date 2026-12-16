@@ -18,21 +18,23 @@
 
 ```
 src/
-  entry-client.tsx     # hydrateRoot sobre el HTML prerenderizado
-  entry-server.tsx     # render(): renderToString(<App/>) para el prerender
-  App.tsx              # composición de layout y secciones
+  entry-client.tsx     # hydrateRoot sobre el HTML prerenderizado (lee data-page; import() del contenido de la subpágina)
+  entry-server.tsx     # render(page): renderToString(<App/>) de cada página para el prerender
+  App.tsx              # composición de layout y secciones (o del contenido de una subpágina)
   index.css            # @import tailwindcss + @theme (tokens) + base mínima
   config/site.ts       # datos de campaña: dominio, WhatsApp, redes, SEO, cargo
   content/*.ts         # textos e imágenes de cada sección (tipados) + ui.ts (etiquetas de interfaz)
+                       #   trayectoria.ts y gestion.ts (subpáginas) y pages.ts (nombre, título y descripción de cada una)
   components/
     layout/            # VolcanoIntro (pantalla de carga), Navbar, Footer, WhatsAppButton, SkipLink
     sections/          # Hero, QuienSoy, Propuestas, ComoVotar, SalaPrensa
-    ui/                # piezas propias reutilizables (Carousel, LazyVideo, EmbedFacade…)
+    pages/             # Trayectoria y Gestion: contenido de las subpáginas (un fragmento JS cada una)
+    ui/                # piezas propias reutilizables (Carousel, LazyVideo, EmbedFacade, PageHeader, Timeline, Tabs, PageLinks…)
     reactbits/         # componentes de React Bits incluidos en el repo (ver 04)
   hooks/               # useMediaQuery (usePrefersReducedMotion), useInView, useAuroraMount, useMotion, idle…
-  lib/                 # utilidades (sin efectos al importarse): palette.ts, pending.ts, site-url.ts, save-data.ts, intro.ts, seo.ts, structured-data.ts…
+  lib/                 # utilidades (sin efectos al importarse): palette.ts, pages.ts, pending.ts, site-url.ts, save-data.ts, intro.ts, seo.ts, structured-data.ts…
   __tests__/           # pruebas
-scripts/               # optimize-images, optimize-video, prerender, postbuild, build-date, check-size (+ json-ld, js-only-controls, intro-layer, media-info, vite-entries)
+scripts/               # optimize-images, optimize-video, prerender (+ page-html), postbuild, build-date, check-size (+ json-ld, js-only-controls, intro-layer, media-info, vite-entries)
 assets-src/brand/      # originales de marca (no se publican; no se editan)
 assets-src/video/      # original del video de la intro (videoOriginal.mp4; no se publica; no se edita)
 public/                # estáticos publicados tal cual (img derivadas, favicons, video/ de la intro)
@@ -72,13 +74,14 @@ Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, las r
 ### Cómo cargar contenido real
 
 1. Datos de campaña → `src/config/site.ts`. **Redes** (`site.social`, tipo `SocialNetwork`): Facebook, Instagram, Threads, X,
-   TikTok, YouTube y Linktree. Desde el 2026-12-15 tienen perfil Facebook, Instagram, Threads y TikTok; X, YouTube y Linktree
-   siguen en `null`. Cada URL es `https://`, del dominio de su red y **sin** parámetros ni fragmento (`social-urls.test.ts`):
+   TikTok, YouTube y Linktree. Desde el 2026-12-15 tienen perfil Facebook, Instagram, Threads, TikTok y **X**
+   (`https://x.com/GGarciaRealpe`, que da también `twitter:site` = `@GGarciaRealpe`); YouTube y Linktree siguen en `null`. Cada URL es `https://`, del dominio de su red y **sin** parámetros ni fragmento (`social-urls.test.ts`):
    el `?locale=es_LA` con que llegó la de Facebook forzaría el idioma de la interfaz de Facebook a quien haga clic, y un
    `?_r=…&_t=…` (como el TikTok de Gustavo) es de seguimiento. Una red nueva necesita su valor en el tipo, su nombre en
    `ui.socialNetworks` (que fija el orden del footer) y su glifo en `src/components/ui/icons.tsx` (`currentColor`, con su
    fuente y licencia citadas; el de Threads es el de Simple Icons, CC0).
-2. Textos → `src/content/<sección>.ts`.
+2. Textos → `src/content/<sección>.ts`. Los de las subpáginas, en `src/content/trayectoria.ts` y `src/content/gestion.ts`, y su
+   nombre, título y descripción (SEO) en `src/content/pages.ts` (ver «Páginas»).
 3. Imágenes → `public/img/<sección>/` en **WebP o AVIF**, con ancho y alto reales declarados en el contenido.
 4. Videos → `public/video/` en MP4 (H.264), con póster en WebP y subtítulos WebVTT en español (obligatorios, WCAG 1.2.2).
 5. Dominio → `site.ts` (`domain`). El build genera `CNAME`, `robots.txt` y `sitemap.xml` automáticamente; el DNS y
@@ -95,14 +98,19 @@ Los datos que aún no existen se ponen como `null` en `site.ts` (WhatsApp, las r
 
 Equivalen a los de Gustavo (`index.html:5-193`: meta en 5-57 y JSON-LD en 58-193; `robots.txt`, `sitemap.xml`) y se generan desde `site.ts` y `content/`:
 
-- **`<head>`** (`buildHeadTags`): título, descripción, `robots` (`index, follow, max-snippet:-1, max-image-preview:large,
+- **`<head>`** (`buildHeadTags`, una vez por página): título, descripción, `robots` (`index, follow, max-snippet:-1, max-image-preview:large,
   max-video-preview:-1`), `author`, `geo.region`/`geo.placename` (Nariño), canonical, `hreflang` `es-CO` y `x-default`,
   `link rel="sitemap"`, Open Graph (`es_CO`, `og-image.jpg` de 1200×630) y X (`summary_large_image`; `twitter:site` solo si
-  `social.x` tiene valor).
+  `social.x` tiene valor: hoy `@GGarciaRealpe`). Título, descripción, canonical, `hreflang` y `og:url` son los de cada página
+  (`pageMeta` y `pageUrl` de `seo.ts`; los de las subpáginas, de `content/pages.ts`), con la URL sin `.html`.
 - **JSON-LD** (un `@graph`): `Organization` (la campaña, con el logo cuadrado `icon-512.png`), `WebSite`, `WebPage` y `Person`
   (nombre y cargo; foto y `sameAs` solo si existen; `sameAs`, en `Organization` y `Person`, lleva las URL de `site.social` con
-  valor, en su orden, hoy Facebook, Instagram, Threads y TikTok), enlazados por `@id` (`<siteUrl()>#organization`, `#website`, `#webpage`,
-  `#person`). `ItemList` de la Sala de prensa y `VideoObject` **solo** con datos reales (notas con URL o id de YouTube; el video
+  valor, en su orden, hoy Facebook, Instagram, Threads, X y TikTok), enlazados por `@id` (`<siteUrl()>#organization`, `#website`, `#webpage`,
+  `#person`). **Por página** (cada HTML lleva su propio `@graph`): `Organization`, `WebSite` y `Person` son los mismos, con los
+  `@id` del sitio; el nodo de la página tiene el `@id` `<URL de la página>#webpage` y es `WebPage` en el inicio y en Leyes y
+  gestiones, y **`ProfilePage`** en Trayectoria (con `mainEntity` = la persona). Las subpáginas añaden `breadcrumb` y un
+  `BreadcrumbList` (`<URL>#breadcrumb`: Inicio → la página) y no llevan `ItemList` ni `VideoObject`, que son del inicio. D-8
+  admite en cada HTML los `@id` con el prefijo de su canonical o de `siteUrl()`. `ItemList` de la Sala de prensa y `VideoObject` **solo** con datos reales (notas con URL o id de YouTube; el video
   de «¿Cómo votar?» solo si tiene `uploadDate`, que Google exige y nunca se inventa). Un `null` no genera nodo, propiedad ni URL
   (I-14). Una fecha de video que no sea ISO 8601 (AAAA-MM-DD) o un `id` de nota con algo distinto de minúsculas, dígitos y guiones
   (forma el fragmento `#video-<id>`) hacen **fallar el build**. Se escapan `<`, `>`, `&`, U+2028 y U+2029. D-8 lo valida en el HTML
@@ -110,9 +118,47 @@ Equivalen a los de Gustavo (`index.html:5-193`: meta en 5-57 y JSON-LD en 58-193
   build. Diferencias con Gustavo: `Person.affiliation` en vez de `worksFor` (el candidato no es empleado de su campaña) y
   `VideoObject.embedUrl` de `www.youtube-nocookie.com/embed/…` en vez de `www.youtube.com/embed/…` (el mismo reproductor sin
   cookies de la fachada).
-- **`sitemap.xml`**: la URL de la página con `lastmod`, `changefreq`, `priority` y sus imágenes (`image:image`: el logo del hero y
-  las imágenes propias del contenido que existan). **`robots.txt`**: `Allow: /` y `Sitemap:`. Diferencia con Gustavo: sin `Host:`,
+- **`sitemap.xml`**: una `<url>` por página (3), con `lastmod` (la misma fecha en las tres), `changefreq` y `priority` (inicio
+  `weekly` y 1.0; subpáginas `monthly` y 0.8); las imágenes (`image:image`: el logo del hero y las imágenes propias del contenido
+  que existan) solo en la del inicio. **`robots.txt`**: `Allow: /` y `Sitemap:`. Diferencia con Gustavo: sin `Host:`,
   una directiva que Google no usa. Tampoco se repite la meta `googlebot`, que diría lo mismo que `robots`.
+
+## Páginas (Trayectoria y Gestión)
+
+Desde el 2026-12-15 el sitio tiene **tres páginas planas** en la raíz: el inicio (`/`, `index.html`), **Trayectoria**
+(`/trayectoria`, `trayectoria.html`) y **Leyes y gestiones** (`/gestion`, `gestion.html`). Su contenido y diseño están en 03
+(«Páginas Trayectoria y Gestión»). No hay enrutador: cada página es un HTML prerenderizado propio.
+
+- **`src/lib/pages.ts`** (sin importaciones: lo usa también `vite.config.ts`) define `PAGE_IDS`, el enlace de cada página
+  (`pageHref`: `./` y `./trayectoria`, relativos al documento, que funcionan igual en `pnpm dev`, `pnpm preview`, bajo
+  `/guillermogarcia/` y con el dominio propio), su archivo (`pageFile`) y su ruta canónica sin extensión (`pagePath`).
+  GitHub Pages (y `vite preview`) sirve `/trayectoria` con `trayectoria.html`, así que los enlaces, el canonical, el sitemap y el
+  JSON-LD usan la URL **sin** `.html`.
+- **`data-page` en `<html>`** (no en `#root`): el prerender (`scripts/page-html.mjs`) lo pone en cada HTML. Lo necesita el
+  script en línea del `<head>`, que corre antes de que exista `#root`: fuera del inicio **no muestra la intro del volcán**
+  (condición `(page && page !== 'inicio')`; el hash vigente de la CSP ya la incluye). `entry-client.tsx` lo lee para saber qué
+  hidratar; un valor desconocido cuenta como el inicio.
+- **Plantilla:** las tres páginas salen de `dist/index.html`. En las subpáginas, `page-html.mjs` cambia la precarga del logo del
+  hero (LCP solo del inicio) por la de la **fuente de títulos** (el woff2 latino de Montserrat que emite Vite, con `crossorigin`):
+  allí el LCP es el `<h1>`, texto estático (medido con Lighthouse en las dos subpáginas), y sin la precarga se pinta primero
+  con la fuente de respaldo y el cambio a Montserrat lo parte en otra línea y desplaza lo de debajo (Lighthouse móvil,
+  `gestion.html`: CLS 0,094 sin precarga, por encima de la meta, y 0 con ella; el LCP no cambia, ≈ 0,76 s). Precargar también
+  Manrope solo baja el CLS de Trayectoria de 0,0005 a 0: no compensa la descarga de más. D-7 comprueba la precarga (una sola,
+  con `crossorigin`, del archivo que pide el CSS publicado).
+- **Cliente:** `entry-client.tsx` importa con `import()` el componente de la subpágina (`components/pages/Trayectoria` o
+  `Gestion`, un fragmento JS propio que el inicio no descarga) **antes** de `markAppStarted`: si el fragmento no llega, la red de
+  seguridad de 4 s sigue armada y el contenido prerenderizado queda visible. Después hidrata `<App page>{subpágina}</App>`. El
+  fragmento de la subpágina no lleva `modulepreload` (un viaje de red más antes de hidratar; el contenido ya se ve por el SSR).
+- **`App`** recibe la página: la intro del volcán solo se monta en el inicio; `Navbar` y `Footer` usan `navigationFor(page)`
+  (`content/navigation.ts`): las mismas anclas, con `./` delante fuera del inicio (`./#quien-soy`), sin duplicar la lista. En las
+  subpáginas el monograma de la navbar es un enlace al inicio (`aria-label` «<nombre>: Ir a la página de inicio») en vez del
+  botón de subir.
+- **Desarrollo:** `pnpm dev` ya sirve `index.html` en cualquier ruta; el plugin `devPages()` de `vite.config.ts` (solo `serve`)
+  le pone el `data-page` de la URL (`/trayectoria`, `/gestion`, con o sin `.html`, también bajo una base), con `pageFromPath`.
+- **Contenido:** `content/trayectoria.ts` y `content/gestion.ts` (textos del cliente, Word e infografía del 2026-12-15) y
+  `content/pages.ts` (nombre, título, descripción y texto del botón de cada subpágina, aparte para que «Quién soy», que va en el
+  JS del inicio, no arrastre el contenido de las subpáginas). Las cifras de Leyes y gestiones (21, 12 y 8) se **calculan** de la
+  longitud de cada lista; «+60» es la cifra del cliente, fija.
 
 ## Build y prerender (SSG)
 
@@ -120,8 +166,9 @@ Equivalen a los de Gustavo (`index.html:5-193`: meta en 5-57 y JSON-LD en 58-193
 
 1. Build del cliente en `dist/`.
 2. Build SSR de `src/entry-server.tsx` en `dist-ssr/`.
-3. `scripts/prerender.mjs` renderiza `<App/>` a HTML, lo inserta en `dist/index.html` y añade al `<head>` las etiquetas de SEO
-   (`src/lib/seo.ts`) y el JSON-LD (`src/lib/structured-data.ts`), como texto y fuera de React (I-6).
+3. `scripts/prerender.mjs` renderiza `<App/>` de cada página a HTML, lo inserta en una copia de la plantilla `dist/index.html`
+   (`dist/index.html`, `dist/trayectoria.html` y `dist/gestion.html`; ver «Páginas») y añade al `<head>` las etiquetas de SEO
+   (`src/lib/seo.ts`) y el JSON-LD (`src/lib/structured-data.ts`) de esa página, como texto y fuera de React (I-6).
 4. `scripts/postbuild.mjs` escribe siempre `robots.txt`, `sitemap.xml` y `404.html` (con `siteUrl()`), y `CNAME` **solo** si `site.domain` tiene valor.
    `404.html` (`build404Html()` de `src/lib/seo.ts`; C-11 del centinela de la Fase 6) es la página que GitHub Pages sirve, con
    estado 404, en cualquier ruta que no existe y a cualquier profundidad. Por eso es **autónoma**: no carga ningún archivo
@@ -151,11 +198,19 @@ en `site.ts`) el sitio se sirve en la raíz del host y `robots.txt` pasa a ser e
 Los estados iniciales ocultos de las animaciones se expresan con el atributo `data-anim-pending`, y el CSS solo los oculta
 bajo `.js [data-anim-pending] { visibility: hidden; }`. Sin JS, todo el contenido prerenderizado es visible.
 
-El segundo y último estado oculto permitido es el de los **controles que solo funcionan con JS** (flechas, pausa y puntos de los
+El segundo estado oculto permitido es el de los **controles que solo funcionan con JS** (flechas, pausa y puntos de los
 carruseles, botones «Reproducir» y la hamburguesa del menú móvil, cuya alternativa sin JS es la navegación del footer): llevan el atributo `data-requires-js` y el CSS los oculta con
 `html:not(.js) [data-requires-js] { display: none; }`, es decir, sin JS o cuando la red de seguridad quita `js` (hasta que la app arranca). Nunca marca
 contenido: dentro no puede haber texto visible ni etiquetas como `<h3>`, `<p>`, `<img>` o `<a>` (lo comprueba **D-7**). Sin esos
 controles, los rieles de los carruseles muestran su barra de desplazamiento (`html:not(.js) [data-carousel-track]`).
+
+El tercero, solo en Leyes y gestiones, son los **paneles inactivos de las pestañas** (`data-tab-inactive`): el HTML
+prerenderizado lleva los tres grupos (leyes, gestiones y debates), cada uno con su `<h2>`, y una lista de enlaces `#leyes`,
+`#gestiones` y `#debates` en lugar de las pestañas. El CSS oculta los dos grupos inactivos solo con
+`.js:not([data-js-late]) [data-tab-inactive] { display: none; }` (el patrón de `data-anim-pending`): sin JS, o si la red de
+seguridad quitó `js`, se ven los tres. Al hidratar (instantánea de servidor `false` en `useSyncExternalStore`, I-12) se cambian
+por pestañas ARIA con `hidden` en los paneles inactivos; si la app arrancó tarde (`data-js-late`), se queda la versión sin
+pestañas, con todo a la vista.
 
 **Intro del volcán (Fase 7):** el mismo script en línea decide, **antes del primer pintado**, si se muestra la pantalla de carga
 (03, «Pantalla de carga»): una vez por sesión (`sessionStorage`), sin reduced-motion, sin `saveData`, sin ancla en la URL y con la
@@ -188,7 +243,7 @@ quedan en modo estático, sin pedir GSAP (C-6 del centinela de la Fase 7; `hydra
 **CSP futura:** si se añade una Content-Security-Policy, el script en línea se admitirá por **hash** (`sha256-…`), calculado en el build
 (`scripts/prerender.mjs` lo escribe en la salida de `pnpm build`), porque cualquier cambio de espacios o comentarios lo invalida.
 Nunca con `unsafe-inline`. **Hash vigente** del script en línea del `<head>` (clase `js`, red de seguridad e intro del volcán;
-Fase 7): `script-src 'sha256-lkCBfa9sjfEcmwLsXCDskbkwus+EPkJ9ZA0Bn4a9fUs='`. Una prueba (`intro-inline.test.ts`) exige que
+Fase 7): `script-src 'sha256-QwyKCmGoXYOrmGOsd0lfId0AYrm4DCEG9KMz9sFkUzI='`. Una prueba (`intro-inline.test.ts`) exige que
 este valor coincida con el script de `index.html`: si se cambia el script, hay que actualizarlo aquí. El JSON-LD
 (`application/ld+json`) no se ejecuta y no necesita hash.
 GitHub Pages no permite cabeceras HTTP propias: la CSP solo podría ir en `<meta http-equiv="Content-Security-Policy">`, donde
@@ -300,6 +355,6 @@ este build en `main`.
 | `test` | Vitest (una sola ejecución) |
 | `images` | Regenera los derivados de imagen desde `assets-src/` |
 | `video` | Regenera los derivados de la intro del volcán desde `assets-src/video/` (ffmpeg con `pnpm dlx`; ver «Video de la intro») |
-| `size` | Comprobaciones sobre `dist/`: presupuestos de [05-rendimiento.md](05-rendimiento.md) (D-5, también los del video de la intro), HTML sin contenido oculto ni iframes y capa de la intro sin contenido ni fuente (D-7), estructura del prerender (D-8) y `404.html` autónoma (D-7 y D-8) |
-| `lhci` | Lighthouse CI sobre `dist/` con las aserciones de la wiki |
+| `size` | Comprobaciones sobre `dist/`: presupuestos de [05-rendimiento.md](05-rendimiento.md) (D-5, también los del video de la intro; el JS inicial, en cada página), HTML sin contenido oculto ni iframes, capa de la intro sin contenido ni fuente y subpáginas sin intro (D-7), estructura del prerender de las tres páginas y sitemap (D-8) y `404.html` autónoma (D-7 y D-8) |
+| `lhci` | Lighthouse CI sobre `dist/` (las tres páginas) con las aserciones de la wiki |
 | `check` | `lint` + `typecheck` + `test` + `build` + `size` (puerta mínima de calidad) |

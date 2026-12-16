@@ -1,18 +1,24 @@
 // D-8 · JSON-LD del HTML final (docs/wiki/06-invariantes.md; 03-secciones, «SEO»). Función pura sobre el
-// texto de dist/index.html: la usa scripts/check-size.mjs y la prueba src/__tests__/structured-data.test.ts.
+// texto de cada página de dist/ (index.html, trayectoria.html, gestion.html): la usa scripts/check-size.mjs y la
+// prueban src/__tests__/structured-data.test.ts y pages.test.ts.
 //
 // Comprueba que:
 // - hay al menos un `<script type="application/ld+json">` y cada uno es JSON válido;
 // - `@context` es `https://schema.org` y los nodos van en `@graph`, cada uno con `@type` y `@id`;
-// - están los nodos obligatorios (Organization, WebSite, WebPage, Person);
-// - cada `@id` es único y es la URL canónica de la página + `#` + un fragmento de minúsculas, dígitos y guiones;
-// - `WebPage` lleva `dateModified` (AAAA-MM-DD), la misma fecha que el `lastmod` del sitemap (check-size.mjs);
+// - están los nodos obligatorios (Organization, WebSite, la página —`WebPage` o su subtipo `ProfilePage`— y Person);
+// - cada `@id` es único y es la URL canónica de la página, o la del sitio (`siteUrl`: los nodos compartidos por
+//   todas las páginas, como Organization o Person), + `#` + un fragmento de minúsculas, dígitos y guiones;
+// - la página (`WebPage`/`ProfilePage`) lleva `dateModified` (AAAA-MM-DD), la misma fecha que el `lastmod` del
+//   sitemap (check-size.mjs);
 // - cada referencia `{ "@id": … }` apunta a un nodo del grafo;
 // - toda URL es absoluta (`https://`): ningún valor de texto empieza por `/` o `./` (02, `base`; D-8);
 // - no hay valores `null` ni cadenas vacías (I-14: lo pendiente no se publica).
 
 /** Tipos que el JSON-LD siempre debe tener (03-secciones; Gustavo `index.html:58-149`). */
 export const REQUIRED_TYPES = ['Organization', 'WebSite', 'WebPage', 'Person']
+
+/** Tipos de la página (schema.org): `WebPage` o un subtipo que usa el sitio (`ProfilePage`, «Trayectoria»). */
+export const PAGE_TYPES = ['WebPage', 'ProfilePage']
 
 /** Claves cuyo valor (o cada elemento, si es una lista) es una URL. */
 const URL_KEYS = new Set([
@@ -24,6 +30,7 @@ const URL_KEYS = new Set([
   'embedUrl',
   'logo',
   'image',
+  'item',
 ])
 
 /** Fragmento válido de un `@id` (`#organization`, `#video-nota-1`…). */
@@ -76,9 +83,11 @@ function walk(value, path, key, visit) {
 /**
  * Problemas del JSON-LD de un HTML. Sin problemas, `problems` está vacío.
  * @param {string} html
+ * @param {{ siteUrl?: string }} [options] `siteUrl`: URL del sitio (la canónica del inicio), con la que pueden
+ *   empezar también los `@id` de los nodos compartidos; sin ella, solo la canónica de la página.
  * @returns {{ nodes: number, types: string[], problems: string[] }}
  */
-export function jsonLdProblems(html) {
+export function jsonLdProblems(html, options = {}) {
   /** @type {string[]} */
   const problems = []
   /** @type {string[]} */
@@ -139,16 +148,21 @@ export function jsonLdProblems(html) {
       } else {
         if (ids.has(id)) problems.push(`${where}: @id repetido ${id}`)
         ids.set(id, String(type))
-        if (canonical !== null && !id.startsWith(`${canonical}#`)) {
-          problems.push(`${where}: @id ${id} no empieza por ${canonical}#`)
-        } else if (canonical !== null && !ID_FRAGMENT.test(id.slice(canonical.length + 1))) {
+        const bases = [canonical, options.siteUrl].filter((base) => typeof base === 'string')
+        const base = bases.find((prefix) => id.startsWith(`${prefix}#`))
+        if (canonical !== null && base === undefined) {
+          problems.push(`${where}: @id ${id} no empieza por ${bases.join('# ni ')}#`)
+        } else if (base !== undefined && !ID_FRAGMENT.test(id.slice(base.length + 1))) {
           problems.push(
             `${where}: @id ${id} con un fragmento no válido (solo minúsculas, dígitos y -)`,
           )
         }
       }
-      if (type === 'WebPage' && !/^\d{4}-\d{2}-\d{2}$/.test(String(record.dateModified))) {
-        problems.push(`${where}: WebPage sin dateModified AAAA-MM-DD`)
+      if (
+        PAGE_TYPES.includes(String(type)) &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(record.dateModified))
+      ) {
+        problems.push(`${where}: ${type} sin dateModified AAAA-MM-DD`)
       }
       walk(record, where, '', (path, key, value) => {
         if (
@@ -176,13 +190,18 @@ export function jsonLdProblems(html) {
     if (!ids.has(id)) problems.push(`${path}: referencia a un @id inexistente ${id}`)
   }
   for (const type of REQUIRED_TYPES) {
-    if (!types.includes(type)) problems.push(`falta el nodo ${type}`)
+    const present =
+      type === 'WebPage' ? types.some((found) => PAGE_TYPES.includes(found)) : types.includes(type)
+    if (!present) problems.push(`falta el nodo ${type}`)
   }
+  const pageNodes = types.filter((found) => PAGE_TYPES.includes(found)).length
+  if (pageNodes > 1) problems.push(`${pageNodes} nodos de página (debe haber 1)`)
   return { nodes, types, problems }
 }
 
 /**
- * `dateModified` del nodo `WebPage` del JSON-LD de un HTML, o `null` (para compararlo con el `lastmod` del sitemap).
+ * `dateModified` del nodo de la página (`WebPage` o `ProfilePage`) del JSON-LD de un HTML, o `null` (para compararlo
+ * con el `lastmod` del sitemap).
  * @param {string} html
  * @returns {string | null}
  */
@@ -191,7 +210,7 @@ export function jsonLdDateModified(html) {
     try {
       const graph = JSON.parse(text)['@graph']
       if (!Array.isArray(graph)) continue
-      const page = graph.find((node) => node !== null && node['@type'] === 'WebPage')
+      const page = graph.find((node) => node !== null && PAGE_TYPES.includes(node['@type']))
       if (page && typeof page.dateModified === 'string') return page.dateModified
     } catch {
       // jsonLdProblems() ya informa del JSON roto.

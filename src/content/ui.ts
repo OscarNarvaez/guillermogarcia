@@ -56,6 +56,15 @@ export const ui = {
   /** Conector del nombre accesible de cada red ("Facebook de Guillermo García Realpe"). */
   socialOf: 'de',
 
+  /**
+   * Subpáginas (Trayectoria, Leyes y gestiones): enlace visible para volver al inicio y nombre accesible del
+   * monograma de la navbar, que allí lleva a la página de inicio (no sube al principio de la subpágina).
+   */
+  backHome: 'Volver al inicio',
+  goHome: 'Ir a la página de inicio',
+  /** Navegación entre las páginas del candidato (enlaces cruzados al final de cada subpágina). */
+  morePages: 'Más sobre el candidato',
+
   /** Hero: indicador de scroll ("Ir a Quién soy"). */
   goTo: 'Ir a',
 

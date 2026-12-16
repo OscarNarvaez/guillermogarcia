@@ -1,6 +1,8 @@
 import { site, type SiteConfig } from '@/config/site'
 import { comoVotar as comoVotarContent, type ComoVotarContent } from '@/content/comoVotar'
+import { homePageName, pages } from '@/content/pages'
 import { prensa as prensaContent, type PrensaContent, type PressItem } from '@/content/prensa'
+import { pagePath, type PageId } from '@/lib/pages'
 import { absoluteUrl, siteUrl } from '@/lib/site-url'
 import { YOUTUBE_EMBED_ORIGIN, youtubeThumbnailUrl } from '@/lib/youtube'
 
@@ -18,9 +20,15 @@ import { YOUTUBE_EMBED_ORIGIN, youtubeThumbnailUrl } from '@/lib/youtube'
  *   redes, notas de prensa), que ya lo son.
  * - Nada de datos personales que no estén en site.ts: ni foto (mientras `site.portrait` sea `null`), ni
  *   partido, ni fecha de nacimiento.
+ * - **Subpáginas** (02, «Páginas»): el mismo `Organization`, `WebSite` y `Person` (con los `@id` del sitio, así que
+ *   son los mismos nodos en todas las páginas), más su propia página (`<URL de la página>#webpage`: `ProfilePage`
+ *   con `mainEntity` = la persona en «Trayectoria» y `WebPage` en «Leyes y gestiones») y sus migas de pan
+ *   (`BreadcrumbList`, Inicio → página, `#breadcrumb`). La Sala de prensa y los videos solo van en el inicio.
  */
 export interface StructuredDataSources {
   readonly config: SiteConfig
+  /** Página del grafo (por defecto, el inicio). */
+  readonly page?: PageId
   readonly comoVotar: ComoVotarContent
   readonly prensa: PrensaContent
   /** Fecha del build (AAAA-MM-DD), la misma `lastmod` del sitemap: `WebPage.dateModified`. */
@@ -143,15 +151,21 @@ export function buildStructuredData(sources: Partial<StructuredDataSources> = {}
     throw new Error(`dateModified debe tener el formato AAAA-MM-DD: "${dateModified}"`)
   }
 
+  const page = sources.page ?? 'inicio'
+  const home = page === 'inicio'
   const base = siteUrl(config)
+  // URL de la página: la del sitio en el inicio; la canónica de la subpágina en las demás (src/lib/seo.ts).
+  const url = home ? base : absoluteUrl(pagePath(page), config)
   const id = {
     organization: `${base}#organization`,
     website: `${base}#website`,
-    webpage: `${base}#webpage`,
+    webpage: `${url}#webpage`,
+    breadcrumb: `${url}#breadcrumb`,
     person: `${base}#person`,
     press: `${base}#press`,
   }
   const { seo } = config
+  const meta = home ? seo : pages[page]
 
   const organization: JsonLdNode = {
     '@type': 'Organization',
@@ -178,14 +192,17 @@ export function buildStructuredData(sources: Partial<StructuredDataSources> = {}
   }
 
   const webpage: JsonLdNode = {
-    '@type': 'WebPage',
+    // «Trayectoria» es la página de perfil del candidato (schema.org ProfilePage, subtipo de WebPage).
+    '@type': page === 'trayectoria' ? 'ProfilePage' : 'WebPage',
     '@id': id.webpage,
-    url: base,
-    name: seo.title,
-    description: seo.description,
+    url,
+    name: meta.title,
+    description: meta.description,
     inLanguage: LANGUAGE,
     isPartOf: { '@id': id.website },
     about: { '@id': id.person },
+    ...(page === 'trayectoria' ? { mainEntity: { '@id': id.person } } : {}),
+    ...(home ? {} : { breadcrumb: { '@id': id.breadcrumb } }),
     primaryImageOfPage: {
       '@type': 'ImageObject',
       url: absoluteUrl(seo.image.path, config),
@@ -216,6 +233,18 @@ export function buildStructuredData(sources: Partial<StructuredDataSources> = {}
   }
 
   const graph: JsonLdNode[] = [organization, website, webpage, person]
+  if (!home) {
+    graph.push({
+      '@type': 'BreadcrumbList',
+      '@id': id.breadcrumb,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: homePageName, item: base },
+        { '@type': 'ListItem', position: 2, name: pages[page].name, item: url },
+      ],
+    })
+    // La Sala de prensa y los videos son del inicio.
+    return { '@context': 'https://schema.org', '@graph': graph }
+  }
 
   const pressEntries = prensa.items.flatMap((item) => {
     const url = pressItemUrl(item)

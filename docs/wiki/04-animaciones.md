@@ -8,10 +8,10 @@ Fuente obligatoria de los componentes animados: **React Bits** (<https://reactbi
 | Componente | Dependencias | Dónde se usa | Parámetros obligatorios / máximos |
 |---|---|---|---|
 | **Aurora** | ninguna (WebGL2) | Fondo del hero | `colorStops` de `src/lib/palette.ts`; `amplitude` ≤ 1; `speed` ≤ 0,6; configuración **clara** detrás del logo (props de modo claro y opacidad del componente); carga diferida (ver abajo) |
-| **SplitText** | `gsap`, `@gsap/react` | Subtítulo del hero ("Gobernación de Nariño 2027") | Una vez. **Total = `duration` (s) + (n − 1) · `delay` (ms) / 1000 ≤ 0,8 s**, donde n = número de unidades animadas (caracteres, palabras o líneas, según `splitType`). Ojo: en React Bits, `duration` va en segundos y `delay` en milisegundos por unidad. Desplazamiento ≤ 40 px |
-| **AnimatedContent** | `gsap` | Entrada de bloques y tarjetas al aparecer en pantalla | Una vez; `duration` ≤ 0,8 s; `distance` ≤ 40; escalonado ≤ 0,1 s |
+| **SplitText** | `gsap`, `@gsap/react` | Subtítulo del hero ("Gobernación de Nariño 2027") y rótulo de la cabecera de las subpáginas (`ui/PageHeader`, encima del `<h1>`, que es estático: regla 6) | Una vez. **Total = `duration` (s) + (n − 1) · `delay` (ms) / 1000 ≤ 0,8 s**, donde n = número de unidades animadas (caracteres, palabras o líneas, según `splitType`). Ojo: en React Bits, `duration` va en segundos y `delay` en milisegundos por unidad. Desplazamiento ≤ 40 px |
+| **AnimatedContent** | `gsap` | Entrada de bloques y tarjetas al aparecer en pantalla (también los botones de «Quién soy», los hitos de la línea de tiempo, las causas y las cifras de las subpáginas) | Una vez; `duration` ≤ 0,8 s; `distance` ≤ 40; escalonado ≤ 0,1 s |
 | **ShinyText** | ninguna | Texto del CTA principal del hero, sobre un botón de fondo `ggr-900` | `speed` ≥ 4 (segundos por barrido); `color` = `white` y `shineColor` = `gold`, para que el texto nunca baje de 6,39:1 sobre `ggr-900` en ningún punto del barrido. Prohibido usar sus colores por defecto (el `#ffffff` sobre `gold` da 1,7:1) |
-| **SpotlightCard** | ninguna | Tarjetas de propuestas | Color del haz de luz (`spotlightColor`): `gold` o `white` a ≤ 25 % de opacidad; superficies (fondo y borde) **siempre** sobrescritas con la paleta |
+| **SpotlightCard** | ninguna | Tarjetas de propuestas y de las causas de Trayectoria | Color del haz de luz (`spotlightColor`): `gold` o `white` a ≤ 25 % de opacidad; superficies (fondo y borde) **siempre** sobrescritas con la paleta |
 | **ClickSpark** | ninguna | Clics en la navbar (reemplaza el "burst" de Gustavo) | `sparkColor` = `gold`; `sparkCount` ≤ 10 |
 
 Los **valores por defecto** de React Bits suelen superar estos máximos (por ejemplo, SplitText usa `duration` 1,25 s,
@@ -65,15 +65,18 @@ solo cuando un componente de la lista los necesita.
    - ShinyText y ClickSpark reciben `disabled`.
    - El scroll suave se desactiva.
    - Existe además una regla CSS global de respaldo, como en Gustavo (`styles.css:1500-1509`).
-6. **El elemento LCP (logo del hero) nunca empieza oculto ni animado.** Las entradas solo se aplican a elementos secundarios.
+6. **El elemento LCP nunca empieza oculto ni animado** (el logo del hero en el inicio; el `<h1>` de texto en las subpáginas, que
+   tampoco lleva SplitText: la entrada de su cabecera es la del rótulo). Las entradas solo se aplican a elementos secundarios.
 7. **Nada oculto sin JS:** el HTML prerenderizado no puede llevar contenido con `opacity: 0`, `visibility: hidden` ni la clase `invisible`
    como estado inicial. El estado oculto previo a una entrada se marca con el atributo `data-anim-pending`, que el CSS solo oculta
    bajo `.js` y sin `data-js-late` (ver [02-arquitectura.md](02-arquitectura.md#contenido-visible-sin-js)): si la app arranca
    después de la red de seguridad de 4 s, vuelve a poner `js` para que reaparezcan los controles, pero el contenido ya visible no
-   se oculta de nuevo y las entradas quedan sin animación. El único otro estado oculto del HTML inicial
+   se oculta de nuevo y las entradas quedan sin animación. Otro estado oculto del HTML inicial
    es `data-requires-js`, y solo para **controles** que no funcionan sin JS (flechas, pausa, puntos, «Reproducir» y la hamburguesa
    del menú móvil), nunca para
-   contenido; se ocultan solo **sin** la clase `js` (02, D-7). El componente quita el atributo cuando empieza su animación,
+   contenido; se ocultan solo **sin** la clase `js` (02, D-7). El último es `data-tab-inactive`, solo para los paneles inactivos de
+   las pestañas de Leyes y gestiones, con la misma regla que `data-anim-pending` (`.js:not([data-js-late])`): sin JS se ven los tres
+   grupos (02, «Contenido visible sin JS»). El componente quita el atributo cuando empieza su animación,
    y **de inmediato** si hay `prefers-reduced-motion: reduce`. El HTML estático lo comprueba **D-7** y la retirada con reduced-motion,
    **T-11** (ver 06). Los elementos ocultos por **estado de interfaz** (overlay del menú cerrado, diapositivas inactivas, contenido
    de pestañas) usan el atributo `hidden`, `inert` o no se renderizan; nunca la clase `invisible`.
