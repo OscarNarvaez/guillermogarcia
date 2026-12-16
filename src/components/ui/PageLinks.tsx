@@ -12,8 +12,8 @@ interface PageLinksProps {
 }
 
 /**
- * Final de una subpágina: el enlace cruzado, discreto, a la otra subpágina («Leyes y gestiones →» o «Conoce su
- * trayectoria →») y «Volver al inicio». Sobre oscuro, texto blanco y foco `gold` (`surface-dark` del contenedor).
+ * Final de una subpágina: el enlace cruzado, discreto, a la otra subpágina («Leyes y gestiones →» o «Mi
+ * Trayectoria →») y «Volver al inicio». Sobre oscuro, texto blanco y foco `gold` (`surface-dark` del contenedor).
  */
 export function PageLinks({ to, label, surface }: PageLinksProps) {
   const dark = surface === 'dark'

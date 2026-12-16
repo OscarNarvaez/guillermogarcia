@@ -19,7 +19,7 @@ const SLIDES = quienSoy.slides.map((slide, index) => ({
 /**
  * Quién soy (`#quien-soy`, `ggr-950`, `surface-dark`), como en Gustavo (`index.html:237-277`,
  * `styles.css:439-658`): título, carrusel 16:9 con autoavance y resumen en una caja que entra con
- * AnimatedContent. Debajo, los dos botones a las subpáginas («Conoce su trayectoria →» y «Leyes y gestiones →»;
+ * AnimatedContent. Debajo, los dos botones a las subpáginas («Mi Trayectoria →» y «Leyes y gestiones →»;
  * 03-secciones, «Páginas Trayectoria y Gestión»): píldoras con borde `gold` sobre `ggr-950` (foco `gold`), que
  * entran con AnimatedContent. El contenido de esas páginas no se muestra aquí (decisión del cliente).
  */

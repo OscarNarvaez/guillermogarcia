@@ -22,7 +22,7 @@ export const pages = {
     name: 'Trayectoria',
     title: `Trayectoria | ${site.name}`,
     description: `Trayectoria de ${site.name}: abogado y economista nariñense, Senador de la República. Formación, cargos y causas.`,
-    linkLabel: 'Conoce su trayectoria',
+    linkLabel: 'Mi Trayectoria',
   },
   gestion: {
     name: 'Leyes y gestiones',

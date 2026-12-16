@@ -85,14 +85,14 @@ describe('plantilla del prerender (scripts/page-html.mjs)', () => {
 })
 
 describe('«Quién soy» · botones a las subpáginas', () => {
-  it('dos enlaces, «Conoce su trayectoria» y «Leyes y gestiones», a ./trayectoria y ./gestion', () => {
+  it('dos enlaces, «Mi Trayectoria» y «Leyes y gestiones», a ./trayectoria y ./gestion', () => {
     render(<App />)
     const section = document.getElementById('quien-soy') as HTMLElement
     const trayectoriaLink = within(section).getByRole('link', { name: pages.trayectoria.linkLabel })
     const gestionLink = within(section).getByRole('link', { name: pages.gestion.linkLabel })
     expect(trayectoriaLink).toHaveAttribute('href', './trayectoria')
     expect(gestionLink).toHaveAttribute('href', './gestion')
-    expect(pages.trayectoria.linkLabel).toBe('Conoce su trayectoria')
+    expect(pages.trayectoria.linkLabel).toBe('Mi Trayectoria')
     expect(pages.gestion.linkLabel).toBe('Leyes y gestiones')
     // Píldora con borde gold sobre ggr-950 (foco gold por `surface-dark`), mismos enlaces internos (sin target).
     expect(section).toHaveClass('surface-dark')

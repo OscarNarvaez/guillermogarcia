@@ -149,7 +149,7 @@ pantalla debajo de él, la lava la cubre y la capa se desvanece hacia la página
   al riel) o tras 1 s quieto sin llegar (`SCROLL_STALL_MS`, respaldo también sin `scrollend`). Así nunca vuelve atrás ni anuncia
   la diapositiva equivocada (C-1 del centinela de la Fase 6). Igual en la Sala de prensa.
 - `aria-roledescription="carrusel"` en el contenedor y `aria-roledescription="diapositiva"` en cada slide, con su etiqueta "N de M".
-- **Botones a las subpáginas** (2026-12-15): debajo del resumen, dos enlaces en píldora, «Conoce su trayectoria →»
+- **Botones a las subpáginas** (2026-12-15): debajo del resumen, dos enlaces en píldora, «Mi Trayectoria →»
   (`./trayectoria`) y «Leyes y gestiones →» (`./gestion`): borde `gold` y texto blanco; en hover, fondo `gold` y texto
   `ggr-950`. Entran con AnimatedContent (`Reveal`) tras el resumen. Es lo único del contenido nuevo que aparece en el inicio: el
   resumen de «Quién soy» sigue siendo el de la v1 (Lorem) hasta que el cliente lo cambie.
@@ -252,7 +252,7 @@ Las dos páginas tienen la misma navbar, footer y WhatsApp que el inicio, **sin*
      **enlace directo a un grupo** (`/gestion#debates`) abre su pestaña tras hidratar y la lleva a la vista, y lo mismo si el
      ancla cambia con la página abierta; el primer render sigue siendo el del servidor (I-12; C-2 del centinela).
   3. **Su compromiso sigue firme** (`#compromiso`, `ggr-950`): tres pilares en píldoras con icono (con la gente, con el
-     ambiente, con los animales), la frase de cierre en `gold` y los enlaces «Conoce su trayectoria →» y «Volver al inicio».
+     ambiente, con los animales), la frase de cierre en `gold` y los enlaces «Mi Trayectoria →» y «Volver al inicio».
 - **Datos que no se publican:** los datos de contacto de la oficina del Senado (correo, dirección y teléfono) que trae el
   Word no se publican, ni en el sitio ni en el repositorio, que es público (decisión del cliente). T-20 lo comprueba con
   patrones genéricos (cualquier correo, 7 o más dígitos seguidos, «Tel»/«Teléfono», direcciones del tipo «Carrera/Calle» +
