@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
-    "@fontsource-variable/montserrat": "^5.3.1",
+    "@fontsource-variable/montserrat": "^6.0.0",
     "@gsap/react": "^2.1.2",
     "gsap": "^3.15.1",
     "react": "^19.3.1",
